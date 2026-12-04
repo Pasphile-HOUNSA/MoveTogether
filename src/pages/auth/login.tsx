@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { AlertCircle, ArrowRight, Car, CheckCircle } from 'lucide-react';
+import { AlertCircle, Car, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
+// import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { sendMagicLink } from '@/lib/auth-service';
+import { useSearchParams } from 'react-router-dom';
 
 type Props = {
     status?: string;
@@ -15,16 +16,16 @@ type Props = {
 
 export default function Login({ status }: Props) {
     const [email, setEmail] = useState('');
-    const [notifications, setNotifications] = useState(true);
+    // const [notifications, setNotifications] = useState(true);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
-    const [devLink, setDevLink] = useState<string | null>(null);
+    const [searchParams] = useSearchParams();
+    const isSessionExpired = searchParams.get('reason') === 'session_expired';
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError('');
-        setDevLink(null);
 
         const cleanEmail = email.trim().toLowerCase();
         if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -39,9 +40,6 @@ export default function Login({ status }: Props) {
 
             if (result.success) {
                 setSuccess(true);
-                if (result.devLink) {
-                    setDevLink(result.devLink);
-                }
             } else {
                 setError(result.error || "Impossible d'envoyer le lien de connexion.");
             }
@@ -105,6 +103,12 @@ export default function Login({ status }: Props) {
                         </Alert>
                     )}
 
+                    {isSessionExpired && (
+                        <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-center gap-2">
+                            <span>⚠️ Votre session a expiré. Veuillez renseigner votre e-mail pour vous reconnecter.</span>
+                        </div>
+                    )}
+
                     {!success ? (
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
@@ -123,7 +127,7 @@ export default function Login({ status }: Props) {
                                 />
                             </div>
 
-                            <div className="flex items-center space-x-2 pt-1">
+                            {/* <div className="flex items-center space-x-2 pt-1">
                                 <Checkbox
                                     id="notifications"
                                     checked={notifications}
@@ -133,7 +137,7 @@ export default function Login({ status }: Props) {
                                 <Label htmlFor="notifications" className="text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                                     Autoriser les notifications instantanées (Recommandé)
                                 </Label>
-                            </div>
+                            </div> */}
 
                             <Button
                                 type="submit"
@@ -175,27 +179,11 @@ export default function Login({ status }: Props) {
                                 </p>
                             </div>
 
-                            {devLink && (
-                                <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl space-y-2 text-left">
-                                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                                        Environnement local :
-                                    </p>
-                                    <a
-                                        href={devLink}
-                                        className="inline-flex items-center justify-center w-full py-2 px-3 bg-[#1D63ED] text-white rounded-lg text-xs font-medium hover:bg-[#1552C6] transition-colors"
-                                    >
-                                        Valider la connexion
-                                        <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                                    </a>
-                                </div>
-                            )}
-
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => {
                                     setSuccess(false);
-                                    setDevLink(null);
                                 }}
                                 className="text-xs h-9"
                             >

@@ -68,6 +68,19 @@ export async function apiClient<T = any>(
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json() : await response.text();
 
+  // Détection d'expiration de session (401 Non autorisé ou 403 Jeton expiré)
+  if (response.status === 401 || (response.status === 403 && typeof data === 'object' && data?.error?.includes('expiré'))) {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('movetogether_token');
+      localStorage.removeItem('movetogether_user');
+      
+      // Ne redirige que si on n'est pas déjà sur la page de connexion
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login?reason=session_expired';
+      }
+    }
+  }
+
   if (!response.ok) {
     const errorMsg =
       (typeof data === 'object' && data?.error) ||

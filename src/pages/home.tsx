@@ -33,7 +33,7 @@ import { Input } from '@/components/ui/input';
 import AppLogoIcon from '@/components/app-logo-icon';
 import Footer from '@/components/app-footer';
 import MobileNav from '@/components/layout/MobileNav';
-import { getStoredUser, isAuthenticated, type AuthUser } from '@/lib/auth-service';
+import { getStoredUser, isAuthenticated, isProfileComplete, type AuthUser } from '@/lib/auth-service';
 
 // --- Données statiques réalistes pour le covoiturage au Bénin ---
 
@@ -300,7 +300,7 @@ export default function Home() {
         <>
             <Head title="MoveTogether - Covoiturage fiable et économique au Bénin" />
 
-            <div className="min-h-screen bg-[#EEF2F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
+            <div className="min-h-screen bg-[#EEF2F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans pb-20 md:pb-0">
                 {/* 1. HEADER / NAVIGATION BAR MODERNE */}
                 <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 transition-colors">
                     <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -358,12 +358,12 @@ export default function Home() {
                             <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
                             {isLoggedIn ? (
-                                <Link href="/dashboard">
+                                <Link href={isProfileComplete(user) ? '/dashboard' : '/onboarding'}>
                                     <Button className="bg-[#1D63ED] hover:bg-[#1552C6] text-white font-semibold rounded-xl text-sm px-4 h-9 shadow-sm shadow-blue-500/20 gap-2">
                                         <div className="h-5 w-5 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold text-white">
                                             {user?.firstname ? user.firstname.charAt(0).toUpperCase() : 'U'}
                                         </div>
-                                        Tableau de bord
+                                        {isProfileComplete(user) ? 'Tableau de bord' : 'Finaliser mon profil'}
                                     </Button>
                                 </Link>
                             ) : (
@@ -455,9 +455,9 @@ export default function Home() {
                                 </Link>
 
                                 {isLoggedIn ? (
-                                    <Link href="/dashboard" className="w-full">
+                                    <Link href={isProfileComplete(user) ? '/dashboard' : '/onboarding'} className="w-full">
                                         <Button className="w-full bg-[#1D63ED] text-white">
-                                            Tableau de bord
+                                            {isProfileComplete(user) ? 'Tableau de bord' : 'Finaliser mon profil'}
                                         </Button>
                                     </Link>
                                 ) : (
@@ -481,29 +481,20 @@ export default function Home() {
 
                 <main className="flex-1">
                     {/* 2. HERO SECTION PROFESSIONNELLE */}
-                    <section id="recherche" className="relative overflow-hidden bg-gradient-to-b from-blue-100/40 via-[#EEF2F8] to-white dark:from-slate-900/60 dark:via-slate-950 dark:to-slate-950 pt-12 pb-20 sm:pt-20 sm:pb-28">
+                    <section id="recherche" className="relative overflow-hidden bg-gradient-to-b from-blue-100/40 via-[#EEF2F8] to-white dark:from-slate-900/60 dark:via-slate-950 dark:to-slate-950 pt-8 pb-12 sm:pt-16 sm:pb-24">
                         {/* Motifs géométriques décoratifs */}
                         <div className="absolute top-0 right-1/4 -mt-20 w-96 h-96 rounded-full bg-blue-400/10 blur-3xl pointer-events-none" />
                         <div className="absolute bottom-0 left-10 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
                         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            {/* Badge de réassurance */}
-                            {/* <div className="flex justify-center mb-6">
-                                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-blue-200/70 dark:border-blue-900/40 shadow-xs text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                    <span className="flex h-2 w-2 rounded-full bg-[#1D63ED] animate-pulse" />
-                                    <ShieldCheck className="w-3.5 h-3.5 text-[#1D63ED]" />
-                                    Plateforme de covoiturage de référence au Bénin & en Afrique de l’Ouest
-                                </div>
-                            </div> */}
-
                             {/* Titre Principal */}
-                            <div className="text-center max-w-4xl mx-auto space-y-4">
-                                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight sm:leading-tight">
+                            <div className="text-center max-w-4xl mx-auto space-y-3 sm:space-y-4">
+                                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
                                     Voyagez en toute sérénité,{' '}
                                     <span className="relative inline-block text-[#1D63ED]">
                                         au juste prix.
                                         <svg
-                                            className="absolute left-0 -bottom-2 w-full h-2 text-[#1D63ED]/30"
+                                            className="absolute left-0 -bottom-1.5 sm:-bottom-2 w-full h-2 text-[#1D63ED]/30"
                                             viewBox="0 0 100 8"
                                             preserveAspectRatio="none"
                                         >
@@ -512,19 +503,19 @@ export default function Home() {
                                     </span>
                                 </h1>
 
-                                <p className="text-base sm:text-lg lg:text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                                <p className="text-xs sm:text-base lg:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
                                     Partagez vos trajets du quotidien et interurbains entre Cotonou, Calavi, Porto-Novo, Parakou et au-delà. Économisez, voyagez confortablement et en toute confiance.
                                 </p>
                             </div>
 
                             {/* CONSOLE DE RECHERCHE FLOTTANTE */}
-                            <div className="mt-10 sm:mt-12 max-w-5xl mx-auto">
-                                <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-200/80 dark:border-slate-800">
-                                    <form onSubmit={handleSearchSubmit} className="space-y-4">
-                                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                            <div className="mt-6 sm:mt-10 max-w-5xl mx-auto">
+                                <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-200/80 dark:border-slate-800">
+                                    <form onSubmit={handleSearchSubmit} className="space-y-3 sm:space-y-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-center">
                                             {/* Ville de départ */}
                                             <div className="md:col-span-4 relative">
-                                                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
+                                                <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
                                                     <MapPin className="w-3.5 h-3.5 text-[#1D63ED]" />
                                                     Lieu de départ
                                                 </label>
@@ -534,7 +525,7 @@ export default function Home() {
                                                     value={depart}
                                                     onChange={(e) => setDepart(e.target.value)}
                                                     required
-                                                    className="h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
+                                                    className="h-11 sm:h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
                                                 />
                                             </div>
 
@@ -544,16 +535,16 @@ export default function Home() {
                                                     type="button"
                                                     onClick={handleSwapCities}
                                                     title="Inverser départ et destination"
-                                                    className="p-2.5 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1D63ED] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors border border-slate-200 dark:border-slate-700 shadow-xs"
+                                                    className="p-2 sm:p-2.5 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1D63ED] dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors border border-slate-200 dark:border-slate-700 shadow-xs"
                                                 >
-                                                    <ArrowUpDown className="w-4 h-4 hidden md:block rotate-90" />
-                                                    <ArrowUpDown className="w-4 h-4 md:hidden" />
+                                                    <ArrowUpDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden md:block rotate-90" />
+                                                    <ArrowUpDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:hidden" />
                                                 </button>
                                             </div>
 
                                             {/* Destination */}
                                             <div className="md:col-span-4 relative">
-                                                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
+                                                <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
                                                     <Navigation className="w-3.5 h-3.5 text-emerald-500" />
                                                     Destination
                                                 </label>
@@ -563,13 +554,13 @@ export default function Home() {
                                                     value={arrivee}
                                                     onChange={(e) => setArrivee(e.target.value)}
                                                     required
-                                                    className="h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
+                                                    className="h-11 sm:h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
                                                 />
                                             </div>
 
-                                            {/* Date de départ */}
-                                            <div className="md:col-span-3">
-                                                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
+                                            {/* Date de départ (desktop md:col-span-3) */}
+                                            <div className="hidden md:block md:col-span-3">
+                                                <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
                                                     <Calendar className="w-3.5 h-3.5 text-purple-500" />
                                                     Date du trajet
                                                 </label>
@@ -577,15 +568,54 @@ export default function Home() {
                                                     type="date"
                                                     value={date}
                                                     onChange={(e) => setDate(e.target.value)}
-                                                    className="h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
+                                                    className="h-11 sm:h-12 text-sm bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
                                                 />
                                             </div>
                                         </div>
 
+                                        {/* Sur mobile : Date et Places en 2 colonnes */}
+                                        <div className="grid grid-cols-2 gap-2.5 md:hidden">
+                                            <div>
+                                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
+                                                    <Calendar className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                                                    <span className="truncate">Date</span>
+                                                </label>
+                                                <Input
+                                                    type="date"
+                                                    value={date}
+                                                    onChange={(e) => setDate(e.target.value)}
+                                                    className="h-11 text-xs bg-slate-50/70 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 rounded-xl px-2.5 focus:border-[#1D63ED] focus:ring-2 focus:ring-[#1D63ED]/20"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
+                                                    <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                    <span className="truncate">Places</span>
+                                                </label>
+                                                <div className="flex h-11 items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 p-1">
+                                                    {[1, 2, 3, 4].map((num) => (
+                                                        <button
+                                                            key={num}
+                                                            type="button"
+                                                            onClick={() => setPlaces(num)}
+                                                            className={`flex-1 h-full text-xs font-bold rounded-lg transition-colors flex items-center justify-center ${
+                                                                places === num
+                                                                    ? 'bg-[#1D63ED] text-white shadow-xs'
+                                                                    : 'text-slate-600 dark:text-slate-300 hover:text-[#1D63ED]'
+                                                            }`}
+                                                        >
+                                                            {num}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         {/* Deuxième rangée : passagers et bouton de recherche */}
-                                        <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800">
-                                            {/* Sélecteur de places */}
-                                            <div className="flex items-center gap-2">
+                                        <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 border-t border-slate-100 dark:border-slate-800">
+                                            {/* Sélecteur de places (desktop) */}
+                                            <div className="hidden md:flex items-center gap-2">
                                                 <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                                                     <Users className="w-3.5 h-3.5 text-slate-400" />
                                                     Places souhaitées :
@@ -611,17 +641,17 @@ export default function Home() {
                                             {/* Bouton de recherche principal */}
                                             <Button
                                                 type="submit"
-                                                className="h-12 px-8 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-bold rounded-xl text-base shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2.5 transition-all"
+                                                className="w-full md:w-auto h-11 sm:h-12 px-6 sm:px-8 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-bold rounded-xl text-sm sm:text-base shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all"
                                             >
-                                                <Search className="w-5 h-5" />
+                                                <Search className="w-4 h-4 sm:w-5 sm:h-5" />
                                                 Rechercher un trajet
                                             </Button>
                                         </div>
                                     </form>
 
                                     {/* Suggestions de villes rapides */}
-                                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
-                                        <span className="text-xs font-medium text-slate-400">Villes fréquentes :</span>
+                                    <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                        <span className="text-[11px] sm:text-xs font-medium text-slate-400">Villes fréquentes :</span>
                                         {QUICK_CITIES.map((city) => (
                                             <button
                                                 key={city}
@@ -631,7 +661,7 @@ export default function Home() {
                                                     else if (!arrivee) setArrivee(city);
                                                     else setDepart(city);
                                                 }}
-                                                className="text-xs font-medium text-slate-600 hover:text-[#1D63ED] dark:text-slate-300 dark:hover:text-blue-400 bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors"
+                                                className="text-[11px] sm:text-xs font-medium text-slate-600 hover:text-[#1D63ED] dark:text-slate-300 dark:hover:text-blue-400 bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 px-2 sm:px-2.5 py-1 rounded-lg transition-colors"
                                             >
                                                 {city}
                                             </button>
@@ -640,22 +670,22 @@ export default function Home() {
                                 </div>
 
                                 {/* Piliers de réassurance sous la barre */}
-                                <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-                                    <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                                        Conducteurs 100% vérifiés
+                                <div className="mt-4 sm:mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 text-center">
+                                    <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                        <span>Conducteurs 100% vérifiés</span>
                                     </div>
-                                    <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        <Coins className="w-4 h-4 text-[#1D63ED] shrink-0" />
-                                        Économies jusqu'à 70%
+                                    <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                        <Coins className="w-3.5 h-3.5 text-[#1D63ED] shrink-0" />
+                                        <span>Économies jusqu'à 70%</span>
                                     </div>
-                                    <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        <ShieldCheck className="w-4 h-4 text-indigo-500 shrink-0" />
-                                        Paiement sécurisé garanti
+                                    <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                        <span>Paiement sécurisé</span>
                                     </div>
-                                    <div className="flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-                                        Réservation en 2 minutes
+                                    <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                        <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                        <span>Réservation express</span>
                                     </div>
                                 </div>
                             </div>
@@ -663,33 +693,33 @@ export default function Home() {
                     </section>
 
                     {/* 3. SECTION STATISTIQUES D'IMPACT */}
-                    <section className="border-y border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 py-10">
+                    <section className="border-y border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 py-8 sm:py-10">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
-                                <div className="text-center pt-4 lg:pt-0">
-                                    <div className="text-3xl sm:text-4xl font-extrabold text-[#1D63ED]">50 000+</div>
-                                    <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 lg:divide-x divide-slate-100 dark:divide-slate-800">
+                                <div className="text-center pt-2 sm:pt-4 lg:pt-0">
+                                    <div className="text-2xl sm:text-4xl font-extrabold text-[#1D63ED]">50 000+</div>
+                                    <div className="text-[11px] sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
                                         Passagers transportés
                                     </div>
                                 </div>
-                                <div className="text-center pt-4 lg:pt-0">
-                                    <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">120 000+</div>
-                                    <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-                                        Trajets réalisés avec succès
+                                <div className="text-center pt-2 sm:pt-4 lg:pt-0">
+                                    <div className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">120 000+</div>
+                                    <div className="text-[11px] sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
+                                        Trajets réalisés
                                     </div>
                                 </div>
-                                <div className="text-center pt-4 lg:pt-0">
-                                    <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 flex items-center justify-center gap-1">
-                                        4.9/5 <Star className="w-5 h-5 fill-current text-amber-400" />
+                                <div className="text-center pt-2 sm:pt-4 lg:pt-0">
+                                    <div className="text-2xl sm:text-4xl font-extrabold text-emerald-600 flex items-center justify-center gap-1">
+                                        4.9/5 <Star className="w-4 h-4 sm:w-5 sm:h-5 fill-current text-amber-400" />
                                     </div>
-                                    <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-                                        Note moyenne de satisfaction
+                                    <div className="text-[11px] sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
+                                        Note moyenne
                                     </div>
                                 </div>
-                                <div className="text-center pt-4 lg:pt-0">
-                                    <div className="text-3xl sm:text-4xl font-extrabold text-purple-600">35 tonnes</div>
-                                    <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-                                        D'émissions de CO2 évitées
+                                <div className="text-center pt-2 sm:pt-4 lg:pt-0">
+                                    <div className="text-2xl sm:text-4xl font-extrabold text-purple-600">35 tonnes</div>
+                                    <div className="text-[11px] sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
+                                        CO2 évité
                                     </div>
                                 </div>
                             </div>
@@ -697,67 +727,69 @@ export default function Home() {
                     </section>
 
                     {/* 4. TRAJETS POPULAIRES EN DIRECT */}
-                    <section id="trajets-populaires" className="py-20 bg-[#EEF2F8] dark:bg-slate-950">
+                    <section id="trajets-populaires" className="py-12 sm:py-16 lg:py-20 bg-[#EEF2F8] dark:bg-slate-950">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+                            <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-10 gap-4">
                                 <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                         Départs quotidiens
                                     </div>
                                     <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                         Trajets les plus demandés
                                     </h2>
-                                    <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1">
+                                    <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 mt-1">
                                         Consultez les trajets fréquents proposés par nos conducteurs certifiés.
                                     </p>
                                 </div>
 
-                                {/* Filtres de catégories */}
-                                <div className="inline-flex rounded-xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 self-start md:self-auto">
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveCategory('tous')}
-                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                                            activeCategory === 'tous'
-                                                ? 'bg-[#1D63ED] text-white shadow-xs'
-                                                : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
-                                        }`}
-                                    >
-                                        Tous
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveCategory('urbain')}
-                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                                            activeCategory === 'urbain'
-                                                ? 'bg-[#1D63ED] text-white shadow-xs'
-                                                : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
-                                        }`}
-                                    >
-                                        Urbains
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveCategory('interurbain')}
-                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                                            activeCategory === 'interurbain'
-                                                ? 'bg-[#1D63ED] text-white shadow-xs'
-                                                : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
-                                        }`}
-                                    >
-                                        Interurbains
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveCategory('longue-distance')}
-                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                                            activeCategory === 'longue-distance'
-                                                ? 'bg-[#1D63ED] text-white shadow-xs'
-                                                : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
-                                        }`}
-                                    >
-                                        Longue distance
-                                    </button>
+                                {/* Filtres de catégories scrollables sans déborder */}
+                                <div className="w-full md:w-auto overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+                                    <div className="inline-flex rounded-xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 min-w-max">
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveCategory('tous')}
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                                                activeCategory === 'tous'
+                                                    ? 'bg-[#1D63ED] text-white shadow-xs'
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
+                                            }`}
+                                        >
+                                            Tous
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveCategory('urbain')}
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                                                activeCategory === 'urbain'
+                                                    ? 'bg-[#1D63ED] text-white shadow-xs'
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
+                                            }`}
+                                        >
+                                            Urbains
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveCategory('interurbain')}
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                                                activeCategory === 'interurbain'
+                                                    ? 'bg-[#1D63ED] text-white shadow-xs'
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
+                                            }`}
+                                        >
+                                            Interurbains
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveCategory('longue-distance')}
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                                                activeCategory === 'longue-distance'
+                                                    ? 'bg-[#1D63ED] text-white shadow-xs'
+                                                    : 'text-slate-600 dark:text-slate-400 hover:text-[#1D63ED]'
+                                            }`}
+                                        >
+                                            Longue distance
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -882,25 +914,25 @@ export default function Home() {
                     </section>
 
                     {/* 5. DOUBLE PROPOSITION DE VALEUR (PASSAGER VS CONDUCTEUR) */}
-                    <section id="avantages" className="py-20 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
+                    <section id="avantages" className="py-12 sm:py-16 lg:py-20 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="text-center max-w-3xl mx-auto mb-12">
-                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                            <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
+                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                     Une solution pensée pour tous
                                 </div>
                                 <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                     MoveTogether selon vos besoins
                                 </h2>
-                                <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2">
+                                <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 mt-1 sm:mt-2">
                                     Que vous cherchiez un trajet confortable ou que vous souhaitiez rentabiliser votre voiture, découvrez vos avantages.
                                 </p>
 
                                 {/* Switcher Passager / Conducteur */}
-                                <div className="mt-8 inline-flex rounded-2xl bg-slate-100 dark:bg-slate-800 p-1.5 border border-slate-200 dark:border-slate-700">
+                                <div className="mt-6 sm:mt-8 inline-flex max-w-full rounded-2xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('passager')}
-                                        className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                                        className={`px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                                             activeTab === 'passager'
                                                 ? 'bg-white dark:bg-slate-900 text-[#1D63ED] shadow-sm'
                                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -911,7 +943,7 @@ export default function Home() {
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('conducteur')}
-                                        className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                                        className={`px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                                             activeTab === 'conducteur'
                                                 ? 'bg-white dark:bg-slate-900 text-[#1D63ED] shadow-sm'
                                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -924,85 +956,85 @@ export default function Home() {
 
                             {/* Contenu dynamique Passager / Conducteur */}
                             {activeTab === 'passager' ? (
-                                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center font-bold">
-                                            <Coins className="w-6 h-6" />
+                                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center font-bold">
+                                            <Coins className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Économies garanties</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Économies garanties</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Jusqu’à 70% moins cher qu'une course privée ou un taxi classique, avec des tarifs connus à l'avance sans surprise.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center font-bold">
-                                            <Car className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center font-bold">
+                                            <Car className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Confort & Climatisation</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Confort & Climatisation</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Voyagez dans des voitures personnelles bien entretenues, avec place assise réservée et climatisation assurée.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center font-bold">
-                                            <Clock className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center font-bold">
+                                            <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Départs directs et réguliers</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Départs directs et réguliers</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Plus besoin d’attendre que le bus se remplisse. Les départs s’effectuent à heure fixe depuis des points de ralliement pratiques.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 flex items-center justify-center font-bold">
-                                            <ShieldCheck className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 flex items-center justify-center font-bold">
+                                            <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Confiance et Sécurité</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Confiance et Sécurité</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Chaque conducteur est certifié avec pièce d'identité et permis. Les évaluations mutuelles garantissent la courtoisie.
                                         </p>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center font-bold">
-                                            <Fuel className="w-6 h-6" />
+                                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center font-bold">
+                                            <Fuel className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Amortissez votre carburant</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Amortissez votre carburant</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Partagez les frais d’essence et de péage sur vos itinéraires habituels sans modifier vos habitudes de déplacement.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center font-bold">
-                                            <SlidersHorizontal className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center font-bold">
+                                            <SlidersHorizontal className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Contrôle absolu</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Contrôle absolu</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Vous fixez vos horaires, vos points d'arrêt et le nombre de passagers acceptés. Vous validez chaque profil.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center font-bold">
-                                            <Smartphone className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center font-bold">
+                                            <Smartphone className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Paiements automatiques</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Paiements automatiques</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Recevez vos contributions directement sur votre compte Mobile Money ou bancaire dès la fin du voyage.
                                         </p>
                                     </div>
 
-                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-3">
-                                        <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 flex items-center justify-center font-bold">
-                                            <Users className="w-6 h-6" />
+                                    <div className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2.5 sm:space-y-3">
+                                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 flex items-center justify-center font-bold">
+                                            <Users className="w-5 h-5 sm:w-6 sm:h-6" />
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Communauté respectueuse</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Communauté respectueuse</h3>
+                                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                                             Rencontrez des professionnels et étudiants courtois. Fini les voyages solitaires et ennuyeux dans les bouchons.
                                         </p>
                                     </div>
@@ -1010,7 +1042,7 @@ export default function Home() {
                             )}
 
                             {/* Bouton d'action sous la section avantages */}
-                            <div className="mt-10 text-center">
+                            <div className="mt-8 sm:mt-10 text-center">
                                 {activeTab === 'passager' ? (
                                     <Link href="/rides/search">
                                         <Button className="h-11 px-8 rounded-xl bg-[#1D63ED] hover:bg-[#1552C6] text-white font-bold text-sm shadow-md shadow-blue-500/20 gap-2">
@@ -1029,21 +1061,21 @@ export default function Home() {
                     </section>
 
                     {/* 6. COMMENT ÇA MARCHE */}
-                    <section id="comment-ca-marche" className="py-20 bg-[#EEF2F8] dark:bg-slate-950">
+                    <section id="comment-ca-marche" className="py-12 sm:py-16 lg:py-20 bg-[#EEF2F8] dark:bg-slate-950">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="text-center max-w-2xl mx-auto mb-16">
-                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                            <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-16">
+                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                     Simplicité & Rapidité
                                 </div>
                                 <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                     Comment ça marche ?
                                 </h2>
-                                <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm sm:text-base">
+                                <p className="text-slate-500 dark:text-slate-400 mt-1 sm:mt-2 text-xs sm:text-base">
                                     En seulement trois étapes simples, commencez à covoiturer en toute sérénité.
                                 </p>
                             </div>
 
-                            <div className="relative grid md:grid-cols-3 gap-8">
+                            <div className="relative grid md:grid-cols-3 gap-6 sm:gap-8">
                                 {/* Ligne pointillée décorative desktop */}
                                 <div
                                     className="hidden md:block absolute top-16 left-[18%] right-[18%] border-t-2 border-dashed border-[#1D63ED]/20 dark:border-blue-500/20 pointer-events-none"
@@ -1051,40 +1083,40 @@ export default function Home() {
                                 />
 
                                 {/* Étape 1 */}
-                                <div className="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-4">
-                                    <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center mx-auto text-xl font-black">
+                                <div className="relative bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 sm:space-y-4">
+                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/70 text-[#1D63ED] flex items-center justify-center mx-auto text-lg sm:text-xl font-black">
                                         1
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                                         Recherchez ou proposez
                                     </h3>
-                                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
+                                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
                                         Entrez votre itinéraire en tant que passager ou publiez vos sièges disponibles en 1 minute si vous prenez le volant.
                                     </p>
                                 </div>
 
                                 {/* Étape 2 */}
-                                <div className="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-4">
-                                    <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center mx-auto text-xl font-black">
+                                <div className="relative bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 sm:space-y-4">
+                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 flex items-center justify-center mx-auto text-lg sm:text-xl font-black">
                                         2
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                                         Réservez en ligne
                                     </h3>
-                                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
+                                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
                                         Sélectionnez le trajet correspondant à vos critères, validez la réservation et réglez en toute sécurité via Mobile Money.
                                     </p>
                                 </div>
 
                                 {/* Étape 3 */}
-                                <div className="relative bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-4">
-                                    <div className="w-14 h-14 rounded-2xl bg-purple-50 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center mx-auto text-xl font-black">
+                                <div className="relative bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 sm:space-y-4">
+                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-purple-50 dark:bg-purple-950/70 text-purple-600 flex items-center justify-center mx-auto text-lg sm:text-xl font-black">
                                         3
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                                         Voyagez & Partagez
                                     </h3>
-                                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">
+                                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
                                         Retrouvez votre covoitureur au point de rendez-vous convenu, profitez de la route et notez l'expérience à l'arrivée.
                                     </p>
                                 </div>
@@ -1093,25 +1125,25 @@ export default function Home() {
                     </section>
 
                     {/* 7. SIMULATEUR D'ÉCONOMIES CONDUCTEUR */}
-                    <section id="simulateur" className="py-20 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
+                    <section id="simulateur" className="py-12 sm:py-16 lg:py-20 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="bg-gradient-to-br from-slate-900 via-[#0F2D6B] to-[#1D63ED] rounded-3xl p-8 sm:p-12 text-white shadow-xl shadow-blue-900/10 grid lg:grid-cols-12 gap-8 items-center">
-                                <div className="lg:col-span-7 space-y-6">
+                            <div className="bg-gradient-to-br from-slate-900 via-[#0F2D6B] to-[#1D63ED] rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-12 text-white shadow-xl shadow-blue-900/10 grid lg:grid-cols-12 gap-6 sm:gap-8 items-center">
+                                <div className="lg:col-span-7 space-y-4 sm:space-y-6">
                                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-blue-200">
                                         <Fuel className="w-3.5 h-3.5 text-blue-300" />
                                         Simulateur pour conducteurs
                                     </div>
 
-                                    <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight">
+                                    <h2 className="text-xl sm:text-3xl lg:text-4xl font-extrabold leading-tight">
                                         Combien pouvez-vous économiser chaque mois ?
                                     </h2>
 
-                                    <p className="text-blue-100 text-sm sm:text-base leading-relaxed max-w-xl">
+                                    <p className="text-blue-100 text-xs sm:text-base leading-relaxed max-w-xl">
                                         Chaque jour, vos sièges vides peuvent financer votre carburant et vos entretiens réguliers. Ajustez vos trajets pour voir le montant de vos économies :
                                     </p>
 
                                     {/* Commandes du simulateur */}
-                                    <div className="space-y-5 pt-2 max-w-lg">
+                                    <div className="space-y-4 sm:space-y-5 pt-1 sm:pt-2 max-w-lg">
                                         <div>
                                             <div className="flex justify-between text-xs font-bold text-blue-200 mb-2">
                                                 <span>Distance parcourue par semaine :</span>
@@ -1130,16 +1162,16 @@ export default function Home() {
 
                                         <div>
                                             <div className="flex justify-between text-xs font-bold text-blue-200 mb-2">
-                                                <span>Nombre de passagers transportés :</span>
+                                                <span>Passagers transportés :</span>
                                                 <span className="text-white text-sm">{passagersSimu} passager{passagersSimu > 1 ? 's' : ''}</span>
                                             </div>
-                                            <div className="grid grid-cols-4 gap-2">
+                                            <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                                                 {[1, 2, 3, 4].map((num) => (
                                                     <button
                                                         key={num}
                                                         type="button"
                                                         onClick={() => setPassagersSimu(num)}
-                                                        className={`py-2 text-xs font-bold rounded-xl transition-all ${
+                                                        className={`py-2 text-[11px] sm:text-xs font-bold rounded-xl transition-all ${
                                                             passagersSimu === num
                                                                 ? 'bg-white text-[#1D63ED] shadow-sm'
                                                                 : 'bg-white/10 text-white hover:bg-white/20'
@@ -1154,20 +1186,20 @@ export default function Home() {
                                 </div>
 
                                 {/* Résultat d'estimation */}
-                                <div className="lg:col-span-5 bg-white/10 backdrop-blur-md rounded-2xl p-6 sm:p-8 border border-white/20 text-center space-y-4">
-                                    <div className="text-xs font-bold uppercase tracking-wider text-blue-200">
+                                <div className="lg:col-span-5 bg-white/10 backdrop-blur-md rounded-2xl p-5 sm:p-8 border border-white/20 text-center space-y-3 sm:space-y-4">
+                                    <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-blue-200">
                                         Économies mensuelles estimées
                                     </div>
-                                    <div className="text-4xl sm:text-5xl font-black text-white">
-                                        {economieMensuelle.toLocaleString('fr-FR')} <span className="text-xl sm:text-2xl text-blue-200 font-bold">FCFA</span>
+                                    <div className="text-3xl sm:text-5xl font-black text-white">
+                                        {economieMensuelle.toLocaleString('fr-FR')} <span className="text-lg sm:text-2xl text-blue-200 font-bold">FCFA</span>
                                     </div>
-                                    <p className="text-xs text-blue-200/90 leading-relaxed">
-                                        Soit environ {(economieMensuelle * 12).toLocaleString('fr-FR')} FCFA d'économies annuelles sur vos frais de transport habituels.
+                                    <p className="text-[11px] sm:text-xs text-blue-200/90 leading-relaxed">
+                                        Soit environ {(economieMensuelle * 12).toLocaleString('fr-FR')} FCFA d'économies annuelles sur vos frais habituels.
                                     </p>
 
-                                    <div className="pt-3">
+                                    <div className="pt-2 sm:pt-3">
                                         <Link href="/rides/verify-before-publish" className="block w-full">
-                                            <Button className="w-full h-12 bg-white text-[#1D63ED] hover:bg-blue-50 font-extrabold text-sm rounded-xl shadow-lg">
+                                            <Button className="w-full h-11 sm:h-12 bg-white text-[#1D63ED] hover:bg-blue-50 font-extrabold text-xs sm:text-sm rounded-xl shadow-lg">
                                                 Commencer à rentabiliser mes trajets
                                             </Button>
                                         </Link>
@@ -1178,24 +1210,24 @@ export default function Home() {
                     </section>
 
                     {/* 8. SÉCURITÉ & CONFIANCE (CHARTE QUALITÉ) */}
-                    <section id="securite" className="py-20 bg-[#EEF2F8] dark:bg-slate-950">
+                    <section id="securite" className="py-12 sm:py-16 lg:py-20 bg-[#EEF2F8] dark:bg-slate-950">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="text-center max-w-3xl mx-auto mb-14">
-                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                            <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
+                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                     Notre priorité absolue
                                 </div>
                                 <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                     La sécurité au cœur de chaque trajet
                                 </h2>
-                                <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2">
+                                <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 mt-1 sm:mt-2">
                                     Nous mettons en place des protocoles stricts pour que chaque membre voyage l'esprit tranquille.
                                 </p>
                             </div>
 
-                            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-                                    <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950 text-[#1D63ED] flex items-center justify-center font-bold">
-                                        <UserCheck className="w-6 h-6" />
+                            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                                <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5 sm:space-y-3">
+                                    <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-blue-50 dark:bg-blue-950 text-[#1D63ED] flex items-center justify-center font-bold">
+                                        <UserCheck className="w-5 h-5 sm:w-6 sm:h-6" />
                                     </div>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">Profils 100% vérifiés</h3>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1203,9 +1235,9 @@ export default function Home() {
                                     </p>
                                 </div>
 
-                                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-                                    <div className="h-12 w-12 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center font-bold">
-                                        <Award className="w-6 h-6" />
+                                <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5 sm:space-y-3">
+                                    <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center font-bold">
+                                        <Award className="w-5 h-5 sm:w-6 sm:h-6" />
                                     </div>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">Avis transparents</h3>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1213,9 +1245,9 @@ export default function Home() {
                                     </p>
                                 </div>
 
-                                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-                                    <div className="h-12 w-12 rounded-xl bg-purple-50 dark:bg-purple-950 text-purple-600 flex items-center justify-center font-bold">
-                                        <Share2 className="w-6 h-6" />
+                                <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5 sm:space-y-3">
+                                    <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-purple-50 dark:bg-purple-950 text-purple-600 flex items-center justify-center font-bold">
+                                        <Share2 className="w-5 h-5 sm:w-6 sm:h-6" />
                                     </div>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">Traçabilité du trajet</h3>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1223,9 +1255,9 @@ export default function Home() {
                                     </p>
                                 </div>
 
-                                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-                                    <div className="h-12 w-12 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center font-bold">
-                                        <Shield className="w-6 h-6" />
+                                <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5 sm:space-y-3">
+                                    <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center font-bold">
+                                        <Shield className="w-5 h-5 sm:w-6 sm:h-6" />
                                     </div>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">Assistance 7j/7</h3>
                                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1237,27 +1269,27 @@ export default function Home() {
                     </section>
 
                     {/* 9. TÉMOIGNAGES & AVIS DE LA COMMUNAUTÉ */}
-                    <section id="avis" className="py-20 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
+                    <section id="avis" className="py-12 sm:py-16 lg:py-20 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="text-center max-w-2xl mx-auto mb-14">
-                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                            <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
+                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                     Retours d’expérience
                                 </div>
                                 <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                     Ce que dit notre communauté
                                 </h2>
-                                <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm sm:text-base">
+                                <p className="text-slate-500 dark:text-slate-400 mt-1 sm:mt-2 text-xs sm:text-base">
                                     Découvrez les témoignages de ceux qui partagent la route chaque semaine.
                                 </p>
                             </div>
 
-                            <div className="grid md:grid-cols-3 gap-8">
+                            <div className="grid md:grid-cols-3 gap-6 sm:gap-8">
                                 {TESTIMONIALS.map((t) => (
                                     <div
                                         key={t.id}
-                                        className="bg-slate-50 dark:bg-slate-800/60 p-6 sm:p-8 rounded-3xl border border-slate-200/70 dark:border-slate-800 flex flex-col justify-between"
+                                        className="bg-slate-50 dark:bg-slate-800/60 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/70 dark:border-slate-800 flex flex-col justify-between"
                                     >
-                                        <div className="space-y-4">
+                                        <div className="space-y-3 sm:space-y-4">
                                             {/* Note étoiles */}
                                             <div className="flex items-center gap-1 text-amber-400">
                                                 {Array.from({ length: t.note }).map((_, idx) => (
@@ -1266,21 +1298,21 @@ export default function Home() {
                                             </div>
 
                                             {/* Citation */}
-                                            <p className="text-slate-700 dark:text-slate-300 text-sm leading-relaxed italic">
+                                            <p className="text-slate-700 dark:text-slate-300 text-xs sm:text-sm leading-relaxed italic">
                                                 "{t.commentaire}"
                                             </p>
                                         </div>
 
                                         {/* Profil auteur */}
-                                        <div className="pt-6 mt-6 border-t border-slate-200 dark:border-slate-700/60 flex items-center gap-3">
-                                            <div className="h-10 w-10 rounded-full bg-[#1D63ED] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                                        <div className="pt-4 sm:pt-6 mt-4 sm:mt-6 border-t border-slate-200 dark:border-slate-700/60 flex items-center gap-3">
+                                            <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-[#1D63ED] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                                                 {t.initiales}
                                             </div>
                                             <div>
-                                                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                                                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                                     {t.nom}
                                                 </div>
-                                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                                <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                                                     {t.role}
                                                 </div>
                                             </div>
@@ -1292,43 +1324,43 @@ export default function Home() {
                     </section>
 
                     {/* 10. FAQ INTERACTIVE */}
-                    <section className="py-20 bg-[#EEF2F8] dark:bg-slate-950">
+                    <section className="py-12 sm:py-16 lg:py-20 bg-[#EEF2F8] dark:bg-slate-950">
                         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="text-center mb-12">
-                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-2">
+                            <div className="text-center mb-8 sm:mb-12">
+                                <div className="text-xs font-bold uppercase tracking-wider text-[#1D63ED] mb-1 sm:mb-2">
                                     Questions courantes
                                 </div>
                                 <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                                     Foire aux questions
                                 </h2>
-                                <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm sm:text-base">
+                                <p className="text-slate-500 dark:text-slate-400 mt-1 sm:mt-2 text-xs sm:text-base">
                                     Tout ce que vous devez savoir pour démarrer avec MoveTogether.
                                 </p>
                             </div>
 
-                            <div className="space-y-4">
+                            <div className="space-y-3 sm:space-y-4">
                                 {FAQ_ITEMS.map((item, index) => {
                                     const isOpen = openFaqIndex === index;
                                     return (
                                         <div
                                             key={index}
-                                            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs"
+                                            className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                                                className="w-full py-4 px-6 text-left flex items-center justify-between gap-4 font-bold text-slate-900 dark:text-white text-sm sm:text-base hover:text-[#1D63ED] dark:hover:text-blue-400 transition-colors"
+                                                className="w-full py-3.5 px-4 sm:py-4 sm:px-6 text-left flex items-center justify-between gap-3 sm:gap-4 font-bold text-slate-900 dark:text-white text-xs sm:text-base hover:text-[#1D63ED] dark:hover:text-blue-400 transition-colors"
                                             >
                                                 <span>{item.question}</span>
                                                 {isOpen ? (
-                                                    <ChevronUp className="w-5 h-5 text-[#1D63ED] shrink-0" />
+                                                    <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5 text-[#1D63ED] shrink-0" />
                                                 ) : (
-                                                    <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
+                                                    <ChevronDown className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0" />
                                                 )}
                                             </button>
 
                                             {isOpen && (
-                                                <div className="px-6 pb-5 pt-1 text-slate-600 dark:text-slate-300 text-xs sm:text-sm leading-relaxed border-t border-slate-100 dark:border-slate-800">
+                                                <div className="px-4 pb-4 sm:px-6 sm:pb-5 pt-1 text-slate-600 dark:text-slate-300 text-xs sm:text-sm leading-relaxed border-t border-slate-100 dark:border-slate-800">
                                                     {item.answer}
                                                 </div>
                                             )}
@@ -1340,28 +1372,28 @@ export default function Home() {
                     </section>
 
                     {/* 11. BANNIÈRE CTA CONDUCTEUR & PASSAGER */}
-                    <section className="py-16 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800">
+                    <section className="py-10 sm:py-16 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800">
                         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="bg-gradient-to-r from-[#1D63ED] to-[#245FDB] rounded-3xl p-8 sm:p-12 text-white shadow-xl shadow-blue-600/20 flex flex-col lg:flex-row items-center justify-between gap-8">
-                                <div className="space-y-3 text-center lg:text-left max-w-2xl">
-                                    <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight">
+                            <div className="bg-gradient-to-r from-[#1D63ED] to-[#245FDB] rounded-2xl sm:rounded-3xl p-6 sm:p-10 lg:p-12 text-white shadow-xl shadow-blue-600/20 flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8">
+                                <div className="space-y-2 sm:space-y-3 text-center lg:text-left max-w-2xl">
+                                    <h2 className="text-xl sm:text-3xl lg:text-4xl font-extrabold leading-tight">
                                         Prêt à transformer vos trajets quotidiens ?
                                     </h2>
-                                    <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
+                                    <p className="text-blue-100 text-xs sm:text-base leading-relaxed">
                                         Rejoignez dès maintenant des milliers de Béninois qui voyagent mieux et dépensent moins.
                                     </p>
                                 </div>
 
                                 <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                                     <Link href="/register" className="w-full sm:w-auto">
-                                        <Button className="w-full sm:w-auto h-12 px-8 bg-white hover:bg-blue-50 text-[#1D63ED] font-bold text-sm rounded-xl shadow-md">
+                                        <Button className="w-full sm:w-auto h-11 sm:h-12 px-6 sm:px-8 bg-white hover:bg-blue-50 text-[#1D63ED] font-bold text-xs sm:text-sm rounded-xl shadow-md">
                                             Créer mon compte gratuit
                                         </Button>
                                     </Link>
                                     <Link href="/rides/verify-before-publish" className="w-full sm:w-auto">
                                         <Button
                                             variant="outline"
-                                            className="w-full sm:w-auto h-12 px-8 border-white/40 text-white hover:bg-white/10 font-bold text-sm rounded-xl"
+                                            className="w-full sm:w-auto h-11 sm:h-12 px-6 sm:px-8 border-white/40 text-white hover:bg-white/10 font-bold text-xs sm:text-sm rounded-xl"
                                         >
                                             Proposer un trajet
                                         </Button>

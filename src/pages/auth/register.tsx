@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { AlertCircle, ArrowRight, Car, CheckCircle } from 'lucide-react';
+import { AlertCircle, Car, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,12 +20,10 @@ export default function Register() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
-    const [devLink, setDevLink] = useState<string | null>(null);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError('');
-        setDevLink(null);
 
         if (!firstName.trim()) {
             setError('Veuillez renseigner votre prénom.');
@@ -60,9 +58,6 @@ export default function Register() {
 
             if (result.success) {
                 setSuccess(true);
-                if (result.devLink) {
-                    setDevLink(result.devLink);
-                }
             } else {
                 setError(result.error || "Impossible d'initier la création de compte.");
             }
@@ -271,27 +266,11 @@ export default function Register() {
                                 </p>
                             </div>
 
-                            {devLink && (
-                                <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl space-y-2 text-left">
-                                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                                        Environnement local :
-                                    </p>
-                                    <a
-                                        href={devLink}
-                                        className="inline-flex items-center justify-center w-full py-2 px-3 bg-[#1D63ED] text-white rounded-lg text-xs font-medium hover:bg-[#1552C6] transition-colors"
-                                    >
-                                        Valider mon inscription
-                                        <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                                    </a>
-                                </div>
-                            )}
-
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => {
                                     setSuccess(false);
-                                    setDevLink(null);
                                 }}
                                 className="text-xs h-9"
                             >

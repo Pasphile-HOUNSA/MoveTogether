@@ -8,7 +8,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 const TOKEN_KEY = 'movetogether_token';
 const USER_KEY = 'movetogether_user';
-const DEV_PENDING_KEY = 'movetogether_dev_magic_pending';
 
 export interface DriverReadiness {
     documentComplete: boolean;
@@ -28,6 +27,8 @@ export interface AuthUser {
     name?: string;
     role?: 'passager' | 'conducteur' | 'administrateur' | string;
     phonenumber?: string;
+    phone_confirmed_at?: string | null;
+    phoneConfirmed?: boolean;
     address?: string;
     sex?: 'Homme' | 'Femme' | 'Autre' | string;
     birthday?: string;
@@ -46,25 +47,42 @@ export interface ApiResponse<T = any> {
     token?: string;
     user?: T;
     data?: T;
-    devLink?: string;
+}
+
+export const PROFILE_FIELD_LABELS: Record<string, string> = {
+    firstname: 'Prénom',
+    lastname: 'Nom de famille',
+    sex: 'Sexe',
+    birthday: 'Date de naissance',
+    phonenumber: 'Numéro de téléphone',
+    address: 'Adresse de résidence',
+    numpiece: "Numéro de pièce d'identité (CIP/CNI)",
+};
+
+/**
+ * Retourne la liste des champs obligatoires manquants pour un utilisateur
+ */
+export function getMissingProfileFields(user: AuthUser | null): string[] {
+    if (!user) return Object.keys(PROFILE_FIELD_LABELS);
+    const missing: string[] = [];
+    if (!user.firstname?.trim()) missing.push('firstname');
+    if (!user.lastname?.trim()) missing.push('lastname');
+    if (!user.sex?.trim()) missing.push('sex');
+    if (!user.birthday || user.birthday === '2000-01-01') missing.push('birthday');
+    if (!user.phonenumber?.trim()) missing.push('phonenumber');
+    if (!user.address?.trim()) missing.push('address');
+    if (!user.numpiece?.trim()) missing.push('numpiece');
+    return missing;
 }
 
 /**
- * Vérifie localement si le profil utilisateur de la table 'users' est complet.
+ * Vérifie si le profil utilisateur de la table 'users' est complet.
  * Vérifie prénom, nom, sexe, date de naissance, téléphone, adresse et numéro de pièce.
  */
 export function isProfileComplete(user: AuthUser | null): boolean {
     if (!user) return false;
-    // Si le serveur a déjà calculé la complétion, on l'utilise directement
     if (typeof user.profileComplete === 'boolean') return user.profileComplete;
-    const hasFirstName = Boolean(user.firstname && user.firstname.trim().length > 0);
-    const hasLastName = Boolean(user.lastname && user.lastname.trim().length > 0);
-    const hasSex = Boolean(user.sex && user.sex.trim().length > 0);
-    const hasBirthday = Boolean(user.birthday && user.birthday !== '2000-01-01');
-    const hasPhone = Boolean(user.phonenumber && user.phonenumber.trim().length > 0);
-    const hasAddress = Boolean(user.address && user.address.trim().length > 0);
-    const hasNumpiece = Boolean(user.numpiece && user.numpiece.trim().length > 0);
-    return hasFirstName && hasLastName && hasSex && hasBirthday && hasPhone && hasAddress && hasNumpiece;
+    return getMissingProfileFields(user).length === 0;
 }
 
 /**
@@ -73,6 +91,14 @@ export function isProfileComplete(user: AuthUser | null): boolean {
 export function isDriver(user: AuthUser | null): boolean {
     if (!user) return false;
     return user.role === 'conducteur';
+}
+
+/**
+ * Vérifie si l'utilisateur a le rôle administrateur
+ */
+export function isAdmin(user: AuthUser | null): boolean {
+    if (!user) return false;
+    return user.role === 'admin' || user.role === 'administrateur';
 }
 
 /**
@@ -86,44 +112,65 @@ export async function fetchCurrentUser(): Promise<ApiResponse<AuthUser>> {
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}/auth/me`, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'Authorization': `Bearer ${token}`,
-            },
-        });
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-        const data = await response.json();
-
-        if (response.ok && data.user) {
-            const user: AuthUser = {
-                iduser: data.user.iduser,
-                email: data.user.email || '',
-                firstname: data.user.firstname || '',
-                lastname: data.user.lastname || '',
-                name: [data.user.firstname, data.user.lastname].filter(Boolean).join(' ') || data.user.email,
-                role: data.user.role || 'passager',
-                phonenumber: data.user.phonenumber || '',
-                address: data.user.address || '',
-                sex: data.user.sex || '',
-                birthday: data.user.birthday || '',
-                numpiece: data.user.numpiece || '',
-                scanpiece: data.user.scanpiece || '',
-                photoIdentite: data.user.photoIdentite || data.user.photoId || '',
-                profileComplete: data.user.profileComplete,
-                missingFields: data.user.missingFields || [],
-                driverReady: data.user.driverReady,
-            };
-            // Met à jour la session locale avec les données fraîches
-            saveAuth(token, user);
-            return { success: true, user };
+      // Si le serveur indique que le jeton/session a expiré
+      if (response.status === 401 || response.status === 403) {
+        clearAuth();
+        if (
+          typeof window !== "undefined" &&
+          !window.location.pathname.startsWith("/login")
+        ) {
+          window.location.href = "/login?reason=session_expired";
         }
-
         return {
-            success: false,
-            error: data.error || 'Impossible de récupérer le profil.',
+          success: false,
+          error: "Votre session a expiré. Veuillez vous reconnecter.",
         };
+      }
+
+      const data = await response.json();
+
+      if (response.ok && data.user) {
+        const user: AuthUser = {
+          iduser: data.user.iduser,
+          email: data.user.email || "",
+          firstname: data.user.firstname || "",
+          lastname: data.user.lastname || "",
+          name:
+            [data.user.firstname, data.user.lastname]
+              .filter(Boolean)
+              .join(" ") || data.user.email,
+          role: data.user.role || "passager",
+          phonenumber: data.user.phonenumber || "",
+          address: data.user.address || "",
+          sex: data.user.sex || "",
+          birthday: data.user.birthday || "",
+          numpiece: data.user.numpiece || "",
+          scanpiece: data.user.scanpiece || "",
+          photoIdentite: data.user.photoIdentite || data.user.photoId || "",
+          profileComplete:
+            typeof data.user.profileComplete === "boolean"
+              ? data.user.profileComplete
+              : data.profileComplete,
+          missingFields: data.user.missingFields || data.missingFields || [],
+          driverReady: data.user.driverReady || data.driverReady,
+        };
+        // Met à jour la session locale avec les données fraîches
+        saveAuth(token, user);
+        return { success: true, user };
+      }
+
+      return {
+        success: false,
+        error: data.error || "Impossible de récupérer le profil.",
+      };
     } catch {
         // Fallback : retourner les données locales
         const localUser = getStoredUser();
@@ -210,28 +257,9 @@ export async function sendMagicLink(
             error: data.error || data.message || "Impossible d'envoyer le lien de connexion.",
         };
     } catch {
-        // Mode développement / Démo hors-ligne lorsque l'API backend n'est pas encore démarrée
-        const devToken = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-        const expiresAt = Date.now() + 15 * 60 * 1000;
-
-        if (typeof window !== 'undefined') {
-            localStorage.setItem(
-                DEV_PENDING_KEY,
-                JSON.stringify({
-                    email: cleanEmail,
-                    token: devToken,
-                    expiresAt,
-                    ...(profileData || {}),
-                })
-            );
-        }
-
-        const devLink = `/auth/verify?token=${devToken}`;
-
         return {
-            success: true,
-            message: "Un lien d'accès a été généré.",
-            devLink,
+            success: false,
+            error: 'Impossible de joindre le serveur. Vérifiez que le backend est bien démarré.',
         };
     }
 }
@@ -280,53 +308,16 @@ export async function verifyMagicLink(token: string): Promise<ApiResponse<AuthUs
             };
         }
 
-        if (data && data.error) {
-            return {
-                success: false,
-                error: data.error,
-            };
-        }
+        return {
+            success: false,
+            error: data?.error || 'Ce lien de connexion est invalide ou a expiré.',
+        };
     } catch {
-        // En cas d'indisponibilité du backend, vérifier le jeton de développement local
-        if (typeof window !== 'undefined') {
-            const pendingRaw = localStorage.getItem(DEV_PENDING_KEY);
-            if (pendingRaw) {
-                try {
-                    const pending = JSON.parse(pendingRaw);
-                    if (pending.token === token && pending.expiresAt > Date.now()) {
-                        const localUser: AuthUser = {
-                            email: pending.email,
-                            firstname: pending.firstname || '',
-                            lastname: pending.lastname || '',
-                            name: [pending.firstname, pending.lastname].filter(Boolean).join(' ') || pending.email,
-                            role: pending.role || 'Passager',
-                            phonenumber: pending.phonenumber || '',
-                            address: pending.address || '',
-                            sex: pending.sex || 'Homme',
-                            birthday: pending.birthday || '',
-                        };
-                        const devSessionToken = 'jwt_local_' + Math.random().toString(36).substring(2);
-                        saveAuth(devSessionToken, localUser);
-                        localStorage.removeItem(DEV_PENDING_KEY);
-
-                        return {
-                            success: true,
-                            token: devSessionToken,
-                            user: localUser,
-                            message: 'Connexion locale validée.',
-                        };
-                    }
-                } catch {
-                    // Ignorer erreur de parsing JSON
-                }
-            }
-        }
+        return {
+            success: false,
+            error: 'Impossible de joindre le serveur pour valider votre lien de connexion.',
+        };
     }
-
-    return {
-        success: false,
-        error: 'Ce lien de connexion est invalide ou a expiré.',
-    };
 }
 
 /**
@@ -358,30 +349,45 @@ export async function updateUserProfile(profileData: Partial<AuthUser>): Promise
             }),
         });
 
+        if (response.status === 401) {
+            clearAuth();
+            if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+                window.location.href = '/login?reason=session_expired';
+            }
+            return {
+                success: false,
+                error: 'Votre session a expiré. Veuillez vous reconnecter.',
+            };
+        }
+
+        const data = await response.json().catch(() => ({}));
+
         if (response.ok) {
-            const data = await response.json();
             const serverUser: AuthUser = {
                 ...updatedUser,
                 ...data.user,
+                missingFields: data.user?.missingFields || data.missingFields || [],
             };
-            saveAuth(token || 'local_session', serverUser);
+            if (token) {
+                saveAuth(token, serverUser);
+            }
             return {
                 success: true,
                 user: serverUser,
-                message: 'Profil enregistré avec succès.',
+                message: data.message || 'Profil enregistré avec succès.',
             };
         }
-    } catch {
-        // En cas d'indisponibilité du backend, persister localement
-    }
 
-    // Sauvegarde locale de secours
-    saveAuth(token || 'local_session', updatedUser);
-    return {
-        success: true,
-        user: updatedUser,
-        message: 'Profil enregistré localement.',
-    };
+        return {
+            success: false,
+            error: data.error || data.message || 'Erreur lors de la mise à jour du profil.',
+        };
+    } catch {
+        return {
+            success: false,
+            error: 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.',
+        };
+    }
 }
 
 export const saveUserProfile = updateUserProfile;
@@ -418,6 +424,23 @@ export function getStoredUser(): AuthUser | null {
 }
 
 /**
+ * Vérifie si un jeton JWT est expiré en décodant son payload (champ exp)
+ */
+export function isTokenExpired(token: string | null): boolean {
+    if (!token) return true;
+    try {
+        const parts = token.split('.');
+        if (parts.length !== 3) return true; // Rejeter tout jeton qui n'est pas un vrai JWT (ex: ancien jeton local)
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (!payload.exp) return false;
+        // exp est en secondes, Date.now() en millisecondes
+        return payload.exp * 1000 < Date.now();
+    } catch {
+        return true;
+    }
+}
+
+/**
  * Déconnexion locale
  */
 export function clearAuth(): void {
@@ -446,8 +469,150 @@ export async function logoutUser(): Promise<void> {
 }
 
 /**
- * Vérification de l'état de connexion
+ * Vérification de l'état de connexion.
+ * Si le token est expiré, vide automatiquement le stockage local.
  */
 export function isAuthenticated(): boolean {
-    return Boolean(getStoredToken());
+    const token = getStoredToken();
+    if (!token) return false;
+
+    if (isTokenExpired(token)) {
+        clearAuth();
+        return false;
+    }
+    return true;
 }
+
+/**
+ * Envoie un code OTP par SMS pour vérifier le numéro de téléphone
+ */
+export async function sendPhoneOtp(phonenumber: string): Promise<ApiResponse<{ otpCode?: string; phonenumber?: string }>> {
+    try {
+        const token = getStoredToken();
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+        };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(`${API_BASE_URL}/auth/send-phone-otp`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ phonenumber }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            return { success: false, error: data.error || "Erreur lors de l'envoi du code SMS" };
+        }
+        return {
+            success: true,
+            message: data.message,
+            data: { otpCode: data.otpCode, phonenumber: data.phonenumber },
+        };
+    } catch {
+        return { success: false, error: 'Impossible de contacter le serveur SMS.' };
+    }
+}
+
+/**
+ * Valide le code OTP saisi par l'utilisateur
+ */
+export async function verifyPhoneOtp(
+    phonenumber: string,
+    code: string
+): Promise<ApiResponse<{ verifiedAt?: string }>> {
+    try {
+        const token = getStoredToken();
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+        };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(`${API_BASE_URL}/auth/verify-phone-otp`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ phonenumber, code }),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            return {
+                success: false,
+                error: data.error || 'Code de vérification incorrect ou expiré.',
+            };
+        }
+
+        // Mettre à jour localement les infos utilisateur
+        const stored = getStoredUser();
+        if (stored && token) {
+            saveAuth(token, {
+                ...stored,
+                phonenumber: data.phonenumber || phonenumber,
+                phoneConfirmed: true,
+                phone_confirmed_at: data.verifiedAt || new Date().toISOString(),
+            });
+        }
+
+        return {
+            success: true,
+            message: data.message || 'Numéro de téléphone vérifié avec succès.',
+            data: { verifiedAt: data.verifiedAt },
+        };
+    } catch {
+        return { success: false, error: 'Erreur lors de la validation du code OTP.' };
+    }
+}
+
+/**
+ * Désactivation temporaire du compte utilisateur
+ */
+export async function deactivateAccount(): Promise<ApiResponse> {
+    const token = getStoredToken();
+    if (!token) return { success: false, error: 'Non authentifié.' };
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/auth/deactivate-account`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+            },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            return { success: false, error: data.error || 'Erreur lors de la désactivation du compte.' };
+        }
+        clearAuth();
+        return { success: true, message: data.message };
+    } catch {
+        return { success: false, error: 'Erreur réseau lors de la désactivation.' };
+    }
+}
+
+/**
+ * Suppression définitive du compte conforme APDP / RGPD
+ */
+export async function deleteAccount(confirmation: string): Promise<ApiResponse> {
+    const token = getStoredToken();
+    if (!token) return { success: false, error: 'Non authentifié.' };
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/auth/delete-account`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ confirmation }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            return { success: false, error: data.error || 'Erreur lors de la suppression du compte.' };
+        }
+        clearAuth();
+        return { success: true, message: data.message };
+    } catch {
+        return { success: false, error: 'Erreur réseau lors de la suppression.' };
+    }
+}
+

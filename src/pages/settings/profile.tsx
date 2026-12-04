@@ -48,6 +48,7 @@ import {
 } from '@/lib/document-service';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
 import Sidebar from '@/components/layout/Sidebar';
+import MobileNav from '@/components/layout/MobileNav';
 
 function getInitials(name: string): string {
     return name
@@ -261,7 +262,7 @@ export default function ProfilePage() {
         <>
             <Head title={`Profil - ${displayName}`} />
 
-            <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex font-sans">
+            <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex font-sans pb-20 md:pb-0 overflow-x-hidden">
                 {/* 1. SIDEBAR RÉUTILISABLE */}
                 <Sidebar
                     isOpen={sidebarOpen}
@@ -353,7 +354,7 @@ export default function ProfilePage() {
                     </header>
 
                     {/* Contenu de la page */}
-                    <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+                    <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-6xl w-full mx-auto space-y-6">
                         {/* Alertes de retour */}
                         {feedback && (
                             <div
@@ -707,64 +708,89 @@ export default function ProfilePage() {
                                     </div>
                                 </div>
 
-                                {/* Carte Documents Conducteur (Permis & Aptitude) */}
-                                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-                                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                                {/* Carte Documents Conducteur (ou Devenir Conducteur pour les passagers) */}
+                                {isDriver || driverDoc?.numPermis ? (
+                                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                                            <div className="flex items-center gap-2">
+                                                <div className="p-2 rounded-xl bg-blue-50 text-[#1D63ED] dark:bg-blue-950/60">
+                                                    <Car className="w-4 h-4" />
+                                                </div>
+                                                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                                                    Documents Conducteur
+                                                </span>
+                                            </div>
+                                            <Link href="/documents/create" className="text-xs font-semibold text-[#1D63ED] hover:underline">
+                                                Gérer
+                                            </Link>
+                                        </div>
+
+                                        <div className="space-y-2.5 text-xs">
+                                            <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                                                <span className="text-slate-600 dark:text-slate-300 font-medium">Permis de conduire</span>
+                                                <span
+                                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                                        driverDoc?.statut === 'valide'
+                                                            ? 'bg-emerald-100 text-emerald-700'
+                                                            : driverDoc?.statut === 'refuse'
+                                                            ? 'bg-rose-100 text-rose-700'
+                                                            : driverDoc?.numPermis
+                                                            ? 'bg-amber-100 text-amber-700'
+                                                            : 'bg-slate-200 text-slate-600'
+                                                    }`}
+                                                >
+                                                    {driverDoc?.statut === 'valide'
+                                                        ? 'Validé'
+                                                        : driverDoc?.statut === 'refuse'
+                                                        ? 'Refusé'
+                                                        : driverDoc?.numPermis
+                                                        ? 'En attente'
+                                                        : 'Non soumis'}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                                                <span className="text-slate-600 dark:text-slate-300 font-medium">Certificat médical</span>
+                                                <span className="text-[10px] font-bold text-slate-600">
+                                                    {driverDoc?.certificatApt ? 'Enregistré' : 'Non requis'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <Link href="/documents/create" className="block pt-1">
+                                            <Button variant="outline" size="sm" className="w-full text-xs font-semibold rounded-xl h-9">
+                                                Mettre à jour mes pièces conducteur
+                                            </Button>
+                                        </Link>
+                                    </div>
+                                ) : (
+                                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-blue-200/80 dark:border-blue-900/60 shadow-sm space-y-3">
                                         <div className="flex items-center gap-2">
                                             <div className="p-2 rounded-xl bg-blue-50 text-[#1D63ED] dark:bg-blue-950/60">
                                                 <Car className="w-4 h-4" />
                                             </div>
                                             <span className="text-sm font-bold text-slate-900 dark:text-white">
-                                                Documents Conducteur
+                                                Passer en mode Conducteur
                                             </span>
                                         </div>
-                                        <Link href="/documents/create" className="text-xs font-semibold text-[#1D63ED] hover:underline">
-                                            Gérer
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                            Vous souhaitez publier vos propres trajets ? Ajoutez votre permis de conduire et votre véhicule pour activer votre espace conducteur.
+                                        </p>
+                                        <Link href="/rides/verify-before-publish" className="block pt-1">
+                                            <Button variant="outline" size="sm" className="w-full text-xs font-semibold rounded-xl h-9 text-[#1D63ED] border-blue-200 hover:bg-blue-50">
+                                                Activer le profil conducteur
+                                            </Button>
                                         </Link>
                                     </div>
-
-                                    <div className="space-y-2.5 text-xs">
-                                        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                                            <span className="text-slate-600 dark:text-slate-300 font-medium">Permis de conduire</span>
-                                            <span
-                                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                                    driverDoc?.statut === 'valide'
-                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                        : driverDoc?.statut === 'refuse'
-                                                        ? 'bg-rose-100 text-rose-700'
-                                                        : driverDoc?.numPermis
-                                                        ? 'bg-amber-100 text-amber-700'
-                                                        : 'bg-slate-200 text-slate-600'
-                                                }`}
-                                            >
-                                                {driverDoc?.statut === 'valide'
-                                                    ? 'Validé'
-                                                    : driverDoc?.statut === 'refuse'
-                                                    ? 'Refusé'
-                                                    : driverDoc?.numPermis
-                                                    ? 'En attente'
-                                                    : 'Non soumis'}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                                            <span className="text-slate-600 dark:text-slate-300 font-medium">Certificat médical</span>
-                                            <span className="text-[10px] font-bold text-slate-600">
-                                                {driverDoc?.certificatApt ? 'Enregistré' : 'Non requis'}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <Link href="/documents/create" className="block pt-1">
-                                        <Button variant="outline" size="sm" className="w-full text-xs font-semibold rounded-xl h-9">
-                                            Mettre à jour mes pièces conducteur
-                                        </Button>
-                                    </Link>
-                                </div>
+                                )}
                             </div>
                         </form>
+
                     </main>
                 </div>
+
+                {/* Navigation mobile flottante (visible uniquement si connecté) */}
+                <MobileNav />
             </div>
         </>
     );

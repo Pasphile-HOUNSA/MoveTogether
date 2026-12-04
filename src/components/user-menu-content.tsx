@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { LogOut, Settings } from 'lucide-react';
 import {
     DropdownMenuGroup,
@@ -10,6 +10,7 @@ import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
+import { logoutUser, clearAuth } from '@/lib/auth-service';
 import type { User } from '@/types';
 
 type Props = {
@@ -19,9 +20,11 @@ type Props = {
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         cleanup();
-        router.flushAll();
+        await logoutUser();
+        clearAuth();
+        window.location.href = '/login';
     };
 
     return (

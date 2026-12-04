@@ -17,6 +17,7 @@ import {
     TrendingUp,
     ChevronRight,
     Phone,
+    Ticket,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,9 +26,13 @@ import {
     isAuthenticated,
     isProfileComplete,
     fetchCurrentUser,
+    isDriver,
+    isAdmin,
     type AuthUser,
 } from '@/lib/auth-service';
+import { getMyReservations, type ReservationItem } from '@/lib/reservation-service';
 import Sidebar from '@/components/layout/Sidebar';
+import MobileNav from '@/components/layout/MobileNav';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
 
 // ─── Interfaces & Types ───────────────────────────────────────────────────────
@@ -193,6 +198,7 @@ export default function Dashboard() {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [rideFilter, setRideFilter] = useState<'tous' | 'conducteur' | 'passager'>('tous');
     const [rides] = useState<DashboardRide[]>(DEFAULT_RIDES);
+    const [myBookings, setMyBookings] = useState<ReservationItem[]>([]);
 
     useEffect(() => {
         const storedUser = getStoredUser();
@@ -212,6 +218,9 @@ export default function Dashboard() {
                     }
                 }
             });
+            getMyReservations().then((res) => {
+                if (res.success) setMyBookings(res.reservations);
+            });
         }
     }, [navigate]);
 
@@ -222,22 +231,30 @@ export default function Dashboard() {
         'Membre MoveTogether';
 
     const firstName = user?.firstname || displayName.split(' ')[0] || 'Membre';
-    const userRole = user?.role || 'Conducteur vérifié';
+    const driver = isDriver(user);
+    const admin = isAdmin(user);
+    const canActAsDriver = driver || admin;
+    const userRole = admin ? 'Administrateur' : driver ? 'Conducteur vérifié' : 'Passager vérifié';
 
     // Photo de profil : priorité photo uploadée > avatar OAuth > initiales
     const rawAvatarUrl = user?.photoIdentite || (user as any)?.avatar_url || null;
     const avatarUrl = resolveAuthenticatedFileUrl(rawAvatarUrl);
 
     const filteredRides = rides.filter((r) => {
+        if (!canActAsDriver) return r.role === 'passager';
         if (rideFilter === 'tous') return true;
         return r.role === rideFilter;
     });
+
+    const activeBookingsCount = myBookings.filter(
+        (b) => b.statut === 'confirmée' || b.statut === 'en_attente'
+    ).length;
 
     return (
         <>
             <Head title="Tableau de bord - MoveTogether" />
 
-            <div className="min-h-screen bg-[#EEF2F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex font-sans">
+            <div className="min-h-screen bg-[#EEF2F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex font-sans pb-20 md:pb-0 overflow-x-hidden">
 
                 {/* ── Sidebar réutilisable ── */}
                 <Sidebar
@@ -285,12 +302,21 @@ export default function Dashboard() {
 
                         {/* Droite : actions + avatar */}
                         <div className="flex items-center gap-3">
-                            <Link href="/rides/verify-before-publish">
-                                <Button className="h-9 px-4 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-semibold text-xs rounded-xl shadow-sm gap-2">
-                                    <PlusCircle className="w-4 h-4" />
-                                    <span className="hidden sm:inline">Proposer un trajet</span>
-                                </Button>
-                            </Link>
+                            {canActAsDriver ? (
+                                <Link href="/rides/verify-before-publish">
+                                    <Button className="h-9 px-4 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-semibold text-xs rounded-xl shadow-sm gap-2">
+                                        <PlusCircle className="w-4 h-4" />
+                                        <span className="hidden sm:inline">Proposer un trajet</span>
+                                    </Button>
+                                </Link>
+                            ) : (
+                                <Link href="/reservations">
+                                    <Button className="h-9 px-4 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-semibold text-xs rounded-xl shadow-sm gap-2">
+                                        <Ticket className="w-4 h-4" />
+                                        <span className="hidden sm:inline">Mes réservations</span>
+                                    </Button>
+                                </Link>
+                            )}
 
                             <div className="relative">
                                 <button
@@ -317,7 +343,7 @@ export default function Dashboard() {
                     </header>
 
                     {/* ── Corps de la page ── */}
-                    <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+                    <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl w-full mx-auto space-y-6">
 
                         {/* 1. Bandeau de bienvenue */}
                         <div className="relative overflow-hidden bg-gradient-to-br from-[#1D63ED] via-[#1A56CC] to-[#0D3B99] rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-900/10">
@@ -343,7 +369,9 @@ export default function Dashboard() {
                                             {getGreeting()}, {firstName}
                                         </h1>
                                         <p className="text-blue-100 text-xs sm:text-sm mt-1 max-w-lg">
-                                            Bienvenue sur votre espace de gestion. Vos prochains départs et vos gains sont synchronisés en temps réel.
+                                            {canActAsDriver
+                                                ? 'Bienvenue sur votre espace conducteur. Gérez vos trajets, passagers et revenus en un coup d’œil.'
+                                                : 'Bienvenue sur votre espace passager. Recherchez des trajets et suivez vos réservations en toute simplicité.'}
                                         </p>
                                     </div>
                                 </div>
@@ -355,49 +383,84 @@ export default function Dashboard() {
                                             Rechercher une place
                                         </Button>
                                     </Link>
-                                    <Link href="/rides/verify-before-publish" className="flex-1 sm:flex-none">
-                                        <Button className="w-full h-11 bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-xs rounded-xl gap-2">
-                                            <PlusCircle className="w-4 h-4" />
-                                            Publier un trajet
-                                        </Button>
-                                    </Link>
+                                    {canActAsDriver ? (
+                                        <Link href="/rides/verify-before-publish" className="flex-1 sm:flex-none">
+                                            <Button className="w-full h-11 bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-xs rounded-xl gap-2">
+                                                <PlusCircle className="w-4 h-4" />
+                                                Publier un trajet
+                                            </Button>
+                                        </Link>
+                                    ) : (
+                                        <Link href="/reservations" className="flex-1 sm:flex-none">
+                                            <Button className="w-full h-11 bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-xs rounded-xl gap-2">
+                                                <Ticket className="w-4 h-4" />
+                                                Mes réservations
+                                            </Button>
+                                        </Link>
+                                    )}
                                 </div>
                             </div>
                         </div>
 
-                        {/* 2. Statistiques KPI */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                            <StatKpi
-                                label="Trajets actifs"
-                                value="2 départs"
-                                subtext="programmés cette semaine"
-                                icon={Car}
-                                trend="+1"
-                                tint="bg-blue-50 dark:bg-blue-950 text-[#1D63ED]"
-                            />
-                            <StatKpi
-                                label="Trajets complétés"
-                                value="24 trajets"
-                                subtext="100% de taux de ponctualité"
-                                icon={Calendar}
-                                tint="bg-emerald-50 dark:bg-emerald-950 text-emerald-600"
-                            />
-                            <StatKpi
-                                label="Passagers transportés"
-                                value="58 personnes"
-                                subtext="Note moyenne : 4.9/5"
-                                icon={Users}
-                                trend="+6 ce mois"
-                                tint="bg-purple-50 dark:bg-purple-950 text-purple-600"
-                            />
-                            <StatKpi
-                                label="Solde portefeuille"
-                                value="45 000 FCFA"
-                                subtext="Disponible pour retrait MoMo"
-                                icon={Coins}
-                                tint="bg-amber-50 dark:bg-amber-950 text-amber-600"
-                            />
-                        </div>
+                        {/* 2. Statistiques KPI adaptées au rôle */}
+                        {canActAsDriver ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                                <StatKpi
+                                    label="Trajets actifs"
+                                    value="2 départs"
+                                    subtext="programmés cette semaine"
+                                    icon={Car}
+                                    trend="+1"
+                                    tint="bg-blue-50 dark:bg-blue-950 text-[#1D63ED]"
+                                />
+                                <StatKpi
+                                    label="Trajets complétés"
+                                    value="24 trajets"
+                                    subtext="100% de taux de ponctualité"
+                                    icon={Calendar}
+                                    tint="bg-emerald-50 dark:bg-emerald-950 text-emerald-600"
+                                />
+                                <StatKpi
+                                    label="Passagers transportés"
+                                    value="58 personnes"
+                                    subtext="Note moyenne : 4.9/5"
+                                    icon={Users}
+                                    trend="+6 ce mois"
+                                    tint="bg-purple-50 dark:bg-purple-950 text-purple-600"
+                                />
+                                <StatKpi
+                                    label="Solde portefeuille"
+                                    value="45 000 FCFA"
+                                    subtext="Disponible pour retrait MoMo"
+                                    icon={Coins}
+                                    tint="bg-amber-50 dark:bg-amber-950 text-amber-600"
+                                />
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                                <StatKpi
+                                    label="Réservations à venir"
+                                    value={`${activeBookingsCount} trajet(s)`}
+                                    subtext="Confirmées ou en attente"
+                                    icon={Ticket}
+                                    tint="bg-blue-50 dark:bg-blue-950 text-[#1D63ED]"
+                                />
+                                <StatKpi
+                                    label="Total réservations"
+                                    value={`${myBookings.length} course(s)`}
+                                    subtext="Historique complet"
+                                    icon={Calendar}
+                                    tint="bg-emerald-50 dark:bg-emerald-950 text-emerald-600"
+                                />
+                                <StatKpi
+                                    label="Profil utilisateur"
+                                    value="Vérifié"
+                                    subtext="Prêt à voyager en sécurité"
+                                    icon={ShieldCheck}
+                                    tint="bg-purple-50 dark:bg-purple-950 text-purple-600"
+                                />
+                            </div>
+                        )}
 
                         {/* 3. Grille principale */}
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -411,26 +474,36 @@ export default function Dashboard() {
                                                 Vos prochains trajets
                                             </h2>
                                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                Gérez vos départs prévus en tant que conducteur ou passager.
+                                                {canActAsDriver
+                                                    ? 'Gérez vos départs prévus en tant que conducteur ou passager.'
+                                                    : 'Retrouvez vos trajets réservés et vos prochains départs.'}
                                             </p>
                                         </div>
 
-                                        <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
-                                            {(['tous', 'conducteur', 'passager'] as const).map((f) => (
-                                                <button
-                                                    key={f}
-                                                    type="button"
-                                                    onClick={() => setRideFilter(f)}
-                                                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
-                                                        rideFilter === f
-                                                            ? 'bg-white dark:bg-slate-900 text-[#1D63ED] shadow-xs'
-                                                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                                                    }`}
-                                                >
-                                                    {f === 'tous' ? `Tous (${rides.length})` : f === 'conducteur' ? 'Conducteur (2)' : 'Passager (1)'}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        {canActAsDriver ? (
+                                            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+                                                {(['tous', 'conducteur', 'passager'] as const).map((f) => (
+                                                    <button
+                                                        key={f}
+                                                        type="button"
+                                                        onClick={() => setRideFilter(f)}
+                                                        className={`px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
+                                                            rideFilter === f
+                                                                ? 'bg-white dark:bg-slate-900 text-[#1D63ED] shadow-xs'
+                                                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                                                        }`}
+                                                    >
+                                                        {f === 'tous' ? `Tous (${rides.length})` : f === 'conducteur' ? 'Conducteur (2)' : 'Passager (1)'}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <Link href="/reservations">
+                                                <Button variant="outline" size="sm" className="rounded-xl text-xs font-semibold">
+                                                    Voir toutes mes réservations
+                                                </Button>
+                                            </Link>
+                                        )}
                                     </div>
 
                                     <div className="space-y-4">
@@ -561,68 +634,100 @@ export default function Dashboard() {
                                 </div>
                             </div>
 
-                            {/* Colonne droite : widgets */}
+                            {/* Colonne droite : widgets adaptés au rôle */}
                             <div className="lg:col-span-4 space-y-6">
-                                {/* Portefeuille */}
-                                <div id="portefeuille" className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950">
-                                                <Wallet className="w-5 h-5" />
+                                {canActAsDriver ? (
+                                    <>
+                                        {/* Portefeuille (Conducteur uniquement) */}
+                                        <div id="portefeuille" className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950">
+                                                        <Wallet className="w-5 h-5" />
+                                                    </div>
+                                                    <span className="text-sm font-bold text-slate-900 dark:text-white">Mon Portefeuille</span>
+                                                </div>
+                                                <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded-full">
+                                                    Actif
+                                                </span>
                                             </div>
-                                            <span className="text-sm font-bold text-slate-900 dark:text-white">Mon Portefeuille</span>
+
+                                            <div>
+                                                <div className="text-xs text-slate-400">Solde disponible</div>
+                                                <div className="text-3xl font-black text-slate-900 dark:text-white mt-1">
+                                                    45 000 <span className="text-sm font-bold text-slate-500">FCFA</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="pt-2">
+                                                <Button className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm gap-2">
+                                                    Retirer via Mobile Money (MoMo / Moov)
+                                                </Button>
+                                            </div>
+
+                                            <p className="text-[11px] text-slate-400 text-center">
+                                                Transferts instantanés 7j/7 sans frais supplémentaires.
+                                            </p>
                                         </div>
-                                        <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded-full">
-                                            Actif
-                                        </span>
-                                    </div>
 
-                                    <div>
-                                        <div className="text-xs text-slate-400">Solde disponible</div>
-                                        <div className="text-3xl font-black text-slate-900 dark:text-white mt-1">
-                                            45 000 <span className="text-sm font-bold text-slate-500">FCFA</span>
+                                        {/* Véhicule (Conducteur uniquement) */}
+                                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="p-2 rounded-xl bg-blue-50 text-[#1D63ED] dark:bg-blue-950">
+                                                        <Car className="w-5 h-5" />
+                                                    </div>
+                                                    <span className="text-sm font-bold text-slate-900 dark:text-white">Véhicule actif</span>
+                                                </div>
+                                                <Link href="/cars/create">
+                                                    <span className="text-xs font-semibold text-[#1D63ED] hover:underline">Modifier</span>
+                                                </Link>
+                                            </div>
+
+                                            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700 space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-sm font-extrabold text-slate-900 dark:text-white">Toyota Corolla</span>
+                                                    <span className="text-[10px] font-bold bg-blue-100 text-[#1D63ED] px-2 py-0.5 rounded-full">4 places</span>
+                                                </div>
+                                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                                    Immatriculation : <span className="font-mono font-bold">AB 1234 RB</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                    Assurance & visite technique valides
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-
-                                    <div className="pt-2">
-                                        <Button className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm gap-2">
-                                            Retirer via Mobile Money (MoMo / Moov)
-                                        </Button>
-                                    </div>
-
-                                    <p className="text-[11px] text-slate-400 text-center">
-                                        Transferts instantanés 7j/7 sans frais supplémentaires.
-                                    </p>
-                                </div>
-
-                                {/* Véhicule */}
-                                <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-2 rounded-xl bg-blue-50 text-[#1D63ED] dark:bg-blue-950">
+                                    </>
+                                ) : (
+                                    /* Carte d'incitation pour les Passagers souhaitant devenir Conducteur */
+                                    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-blue-200/80 dark:border-blue-900/60 shadow-sm space-y-4">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="p-2.5 rounded-xl bg-blue-50 text-[#1D63ED] dark:bg-blue-950">
                                                 <Car className="w-5 h-5" />
                                             </div>
-                                            <span className="text-sm font-bold text-slate-900 dark:text-white">Véhicule actif</span>
+                                            <div>
+                                                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                                    Vous avez une voiture ?
+                                                </h3>
+                                                <p className="text-[11px] text-slate-500">
+                                                    Rentabilisez vos déplacements
+                                                </p>
+                                            </div>
                                         </div>
-                                        <Link href="/cars/create">
-                                            <span className="text-xs font-semibold text-[#1D63ED] hover:underline">Modifier</span>
+
+                                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                            Activez le mode conducteur en enregistrant votre permis de conduire et votre véhicule pour proposer des trajets.
+                                        </p>
+
+                                        <Link href="/rides/verify-before-publish" className="block">
+                                            <Button className="w-full h-10 bg-[#1D63ED] hover:bg-[#1552C6] text-white font-bold text-xs rounded-xl gap-2">
+                                                <PlusCircle className="w-4 h-4" />
+                                                Devenir conducteur
+                                            </Button>
                                         </Link>
                                     </div>
-
-                                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-sm font-extrabold text-slate-900 dark:text-white">Toyota Corolla</span>
-                                            <span className="text-[10px] font-bold bg-blue-100 text-[#1D63ED] px-2 py-0.5 rounded-full">4 places</span>
-                                        </div>
-                                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                                            Immatriculation : <span className="font-mono font-bold">AB 1234 RB</span>
-                                        </div>
-                                        <div className="flex items-center gap-2 pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                            Assurance & visite technique valides
-                                        </div>
-                                    </div>
-                                </div>
+                                )}
 
                                 {/* Niveau de vérification */}
                                 <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
@@ -641,7 +746,10 @@ export default function Dashboard() {
                                     </div>
 
                                     <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
-                                        {['Carte Nationale d\'Identité', 'Permis de conduire', 'Numéro de téléphone vérifié', 'Adresse e-mail confirmée'].map((item) => (
+                                        {(canActAsDriver
+                                            ? ["Carte Nationale d'Identité", 'Permis de conduire', 'Véhicule vérifié', 'Adresse e-mail confirmée']
+                                            : ["Carte Nationale d'Identité (CIP)", 'Profil complet', 'Adresse e-mail confirmée']
+                                        ).map((item) => (
                                             <div key={item} className="flex items-center justify-between">
                                                 <span>{item}</span>
                                                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -675,6 +783,9 @@ export default function Dashboard() {
                         </div>
                     </main>
                 </div>
+
+                {/* ── Navigation mobile flottante (visible uniquement si connecté) ── */}
+                <MobileNav />
             </div>
         </>
     );

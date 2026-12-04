@@ -9,25 +9,15 @@ import TwoFactorChallengePage from './pages/auth/two-factor-challenge';
 import CarCreatePage from './pages/car/create';
 import RideCreatePage from './pages/rides/create';
 import VerifyBeforePublishPage from './pages/rides/verify-before-publish';
+import RideSearchPage from './pages/rides/search';
 import ProfilePage from './pages/settings/profile';
 import AppearancePage from './pages/settings/appearance';
 import SecurityPage from './pages/settings/security';
 import UploadProfilePage from './pages/upload/uploadProfile';
 import DocumentCreatePage from './pages/documents/create';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import ReservationsPage from './pages/reservations';
 
-function RideSearchPage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
-      <div className="max-w-xl rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-3xl font-bold">Recherche de trajet</h1>
-        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-          Cette page de recherche est prête à être alimentée par votre moteur de recherche de trajets.
-        </p>
-      </div>
-    </div>
-  );
-}
 
 function App() {
   return (
@@ -53,6 +43,14 @@ function App() {
           }
         />
         <Route
+          path="/reservations"
+          element={
+            <ProtectedRoute>
+              <ReservationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/two-factor-challenge"
           element={
             <ProtectedRoute>
@@ -71,7 +69,10 @@ function App() {
         <Route
           path="/rides/create"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute
+              allowedRoles={['conducteur', 'admin', 'administrateur']}
+              roleRedirectTo="/rides/verify-before-publish"
+            >
               <RideCreatePage />
             </ProtectedRoute>
           }

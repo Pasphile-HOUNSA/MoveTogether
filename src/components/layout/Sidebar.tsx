@@ -12,6 +12,7 @@ import {
     Wallet,
     History,
     ExternalLink,
+    Ticket,
     LogOut,
     X,
 } from 'lucide-react';
@@ -22,6 +23,8 @@ import {
     fetchCurrentUser,
     logoutUser,
     clearAuth,
+    isDriver,
+    isAdmin,
     type AuthUser,
 } from '@/lib/auth-service';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
@@ -72,46 +75,64 @@ export interface SidebarProps {
 
 // ─── Navigation par défaut ───────────────────────────────────────────────────
 
-const DEFAULT_SECTIONS: NavSection[] = [
-    {
-        title: 'Menu Principal',
-        items: [
-            { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
-            { label: 'Rechercher un trajet', href: '/rides/search', icon: Search },
-            {
-                label: 'Publier un trajet',
-                href: '/rides/verify-before-publish',
-                icon: PlusCircle,
-                badge: 'Nouveau',
-                badgeColor: 'bg-blue-50 text-[#1D63ED] dark:bg-blue-950/60 dark:text-blue-300',
-            },
-            { label: 'Mes véhicules', href: '/cars/create', icon: Car },
-        ],
-    },
-    {
-        title: 'Services & Documents',
-        items: [
-            { label: "Pièce d'identité (CIP)", href: '/uploadProfile', icon: FileText },
-            { label: 'Permis & Documents', href: '/documents/create', icon: ShieldCheck },
-            {
-                label: 'Portefeuille',
-                href: '/dashboard#portefeuille',
-                icon: Wallet,
-                badge: 'Actif',
-                badgeColor: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
-            },
-            { label: 'Historique des courses', href: '/dashboard#activite', icon: History },
-        ],
-    },
-    {
-        title: 'Compte & Paramètres',
-        items: [
-            { label: 'Mon profil & Identité', href: '/settings/profile', icon: User },
-            { label: 'Sécurité & Sessions', href: '/settings/security', icon: ShieldCheck },
-            { label: 'Retour au site public', href: '/', icon: ExternalLink },
-        ],
-    },
-];
+function getRoleSections(driver: boolean, admin: boolean): NavSection[] {
+    const canPublish = driver || admin;
+
+    return [
+        {
+            title: 'Menu Principal',
+            items: [
+                { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
+                { label: 'Rechercher un trajet', href: '/rides/search', icon: Search },
+                { label: 'Mes réservations', href: '/reservations', icon: Ticket },
+                canPublish
+                    ? {
+                          label: 'Publier un trajet',
+                          href: '/rides/verify-before-publish',
+                          icon: PlusCircle,
+                          badge: 'Conducteur',
+                          badgeColor: 'bg-blue-50 text-[#1D63ED] dark:bg-blue-950/60 dark:text-blue-300',
+                      }
+                    : {
+                          label: 'Devenir conducteur',
+                          href: '/rides/verify-before-publish',
+                          icon: PlusCircle,
+                          badge: 'Activer',
+                          badgeColor: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+                      },
+                ...(canPublish ? [{ label: 'Mes véhicules', href: '/cars/create', icon: Car }] : []),
+            ],
+        },
+        {
+            title: 'Services & Documents',
+            items: [
+                { label: "Pièce d'identité (CIP)", href: '/uploadProfile', icon: FileText },
+                ...(canPublish
+                    ? [
+                          { label: 'Permis & Documents', href: '/documents/create', icon: ShieldCheck },
+                          {
+                              label: 'Portefeuille',
+                              href: '/dashboard#portefeuille',
+                              icon: Wallet,
+                              badge: 'Actif',
+                              badgeColor:
+                                  'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
+                          },
+                      ]
+                    : []),
+                { label: 'Historique des courses', href: '/reservations', icon: History },
+            ],
+        },
+        {
+            title: 'Compte & Paramètres',
+            items: [
+                { label: 'Mon profil & Identité', href: '/settings/profile', icon: User },
+                { label: 'Sécurité & Sessions', href: '/settings/security', icon: ShieldCheck },
+                { label: 'Retour au site public', href: '/', icon: ExternalLink },
+            ],
+        },
+    ];
+}
 
 // ─── Composant ───────────────────────────────────────────────────────────────
 
@@ -126,22 +147,25 @@ export default function Sidebar({
 }: SidebarProps) {
     const location = useLocation();
     const navigate = useNavigate();
-    const [user, setUser] = useState<AuthUser | null>(customUser ?? null);
+    const [user, setUser] = useState<AuthUser | null>(() => customUser ?? getStoredUser());
 
     const currentPath = activePath || location.pathname;
+    const driver = isDriver(user);
+    const admin = isAdmin(user);
+    const defaultSections = getRoleSections(driver, admin);
 
-    // Sections fusionnées
+    // Sections fusionnées selon le rôle de l'utilisateur connecté
     const sections: NavSection[] = [
         ...(hideDefaultSections
-            ? DEFAULT_SECTIONS.filter((sec) => !hideDefaultSections.includes(sec.title))
-            : DEFAULT_SECTIONS),
+            ? defaultSections.filter((sec) => !hideDefaultSections.includes(sec.title))
+            : defaultSections),
         ...(extraSections ?? []),
     ];
 
     // Charge le user depuis le cache local puis rafraîchit depuis le serveur
     useEffect(() => {
         if (customUser !== undefined) {
-            setUser(customUser);
+            if (customUser) setUser(customUser);
             return;
         }
         const stored = getStoredUser();
@@ -207,7 +231,7 @@ export default function Sidebar({
                                     Move<span className="text-[#1D63ED]">Together</span>
                                 </span>
                                 <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mt-0.5">
-                                    Espace Gestion
+                                    {admin ? 'Administration' : driver ? 'Espace Conducteur' : 'Espace Passager'}
                                 </span>
                             </div>
                         )}

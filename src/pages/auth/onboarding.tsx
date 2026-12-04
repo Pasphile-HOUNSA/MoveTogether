@@ -2,28 +2,40 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Head } from '@inertiajs/react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { AlertCircle, Car, ChevronRight, Lock, ShieldAlert } from 'lucide-react';
+import { AlertCircle, Car, ChevronRight, Lock, ShieldAlert, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     getStoredUser,
+    fetchCurrentUser,
     isAuthenticated,
     isProfileComplete,
+    getMissingProfileFields,
+    PROFILE_FIELD_LABELS,
     updateUserProfile,
+    logoutUser,
+    type AuthUser,
 } from '@/lib/auth-service';
 
 // Champs obligatoires de la table users pour un profil complet
-const REQUIRED_FIELDS = [
-    { key: 'firstname', label: 'Prénom' },
-    { key: 'lastname', label: 'Nom' },
-    { key: 'sex', label: 'Sexe' },
-    { key: 'birthday', label: 'Date de naissance' },
-    { key: 'phonenumber', label: 'Téléphone' },
-    { key: 'address', label: 'Adresse de résidence' },
-    { key: 'numpiece', label: 'N° de pièce d\'identité (CIP/CNI)' },
-];
+const REQUIRED_FIELDS = Object.entries(PROFILE_FIELD_LABELS).map(([key, label]) => ({
+    key,
+    label,
+}));
+
+function isAdult(birthdayStr: string): boolean {
+    const birthDate = new Date(birthdayStr);
+    if (Number.isNaN(birthDate.getTime())) return false;
+    const today = new Date();
+    const minAdultDate = new Date(
+        birthDate.getFullYear() + 18,
+        birthDate.getMonth(),
+        birthDate.getDate()
+    );
+    return today >= minAdultDate;
+}
 
 export default function OnboardingPage() {
     const navigate = useNavigate();
@@ -45,6 +57,36 @@ export default function OnboardingPage() {
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [missingFields, setMissingFields] = useState<string[]>(
+        () => (Array.isArray(location.state?.missingFields) ? location.state.missingFields : [])
+    );
+
+    const applyUserToForm = (user: AuthUser) => {
+        if (user.firstname) setFirstName(user.firstname);
+        if (user.lastname) setLastName(user.lastname);
+        if (user.sex === 'Femme') setSex('Femme');
+        const cleanBirthday = user.birthday ? user.birthday.split('T')[0] : '';
+        if (cleanBirthday && cleanBirthday !== '2000-01-01') setBirthday(cleanBirthday);
+        if (user.phonenumber) setPhoneNumber(user.phonenumber);
+        if (user.address) setAddress(user.address);
+        if (user.numpiece) setNumpiece(user.numpiece);
+
+        const missing =
+            user.missingFields && user.missingFields.length > 0
+                ? user.missingFields
+                : getMissingProfileFields(user);
+        setMissingFields(missing);
+
+        // Si l'étape 1 (identité) est déjà valide mais qu'il manque des champs de l'étape 2, aller directement à l'étape 2
+        const step1Complete =
+            Boolean(user.firstname?.trim()) &&
+            Boolean(user.lastname?.trim()) &&
+            Boolean(user.sex?.trim()) &&
+            Boolean(cleanBirthday && cleanBirthday !== '2000-01-01' && isAdult(cleanBirthday));
+        if (step1Complete && missing.length > 0) {
+            setStep(2);
+        }
+    };
 
     useEffect(() => {
         if (!isAuthenticated()) {
@@ -52,40 +94,36 @@ export default function OnboardingPage() {
             return;
         }
 
-        const user = getStoredUser();
-        if (user) {
-            // Pré-remplir avec les données existantes
-            if (user.firstname) setFirstName(user.firstname);
-            if (user.lastname) setLastName(user.lastname);
-            if (user.sex === 'Femme') setSex('Femme');
-            if (user.birthday && user.birthday !== '2000-01-01') setBirthday(user.birthday);
-            if (user.phonenumber) setPhoneNumber(user.phonenumber);
-            if (user.address) setAddress(user.address);
-            if (user.numpiece) setNumpiece(user.numpiece);
-
-            // Si le profil est déjà complet d'après les données locales, aller au dashboard
-            if (isProfileComplete(user)) {
-                navigate('/dashboard', { replace: true });
-            }
+        const stored = getStoredUser();
+        if (stored) {
+            applyUserToForm(stored);
         }
-    }, [navigate]);
+
+        // Toujours synchroniser avec le serveur pour vérifier les champs réellement manquants en BDD
+        fetchCurrentUser().then((res) => {
+            if (res.success && res.user) {
+                if (isProfileComplete(res.user)) {
+                    const destination = location.state?.from?.pathname || '/dashboard';
+                    navigate(destination, { replace: true });
+                    return;
+                }
+                applyUserToForm(res.user);
+            }
+        });
+    }, [navigate, location.state?.from?.pathname]);
 
     const validateStep1 = (): string | null => {
         if (!firstName.trim()) return 'Veuillez renseigner votre prénom.';
         if (!lastName.trim()) return 'Veuillez renseigner votre nom de famille.';
         if (!birthday) return 'Veuillez renseigner votre date de naissance.';
-        // Vérifier l'âge minimum (18 ans)
-        const birthDate = new Date(birthday);
-        const today = new Date();
-        const age = today.getFullYear() - birthDate.getFullYear();
-        if (age < 18) return 'Vous devez avoir au moins 18 ans pour utiliser MoveTogether.';
+        if (!isAdult(birthday)) return 'Vous devez avoir au moins 18 ans pour utiliser MoveTogether.';
         return null;
     };
 
     const validateStep2 = (): string | null => {
         if (!phoneNumber.trim()) return 'Veuillez renseigner votre numéro de téléphone.';
         if (!address.trim()) return 'Veuillez renseigner votre adresse de résidence (ville/quartier).';
-        if (!numpiece.trim()) return 'Veuillez renseigner votre numéro de pièce d\'identité (CIP ou CNI).';
+        if (!numpiece.trim()) return "Veuillez renseigner votre numéro de pièce d'identité (CIP ou CNI).";
         return null;
     };
 
@@ -118,8 +156,8 @@ export default function OnboardingPage() {
                 sex,
                 birthday,
                 phonenumber: phoneNumber.trim(),
-                address: address.trim() || undefined,
-                numpiece: numpiece.trim() || undefined,
+                address: address.trim(),
+                numpiece: numpiece.trim(),
             });
 
             if (res.success) {
@@ -129,12 +167,15 @@ export default function OnboardingPage() {
                 setError(res.error || 'Erreur lors de la configuration du compte.');
             }
         } catch {
-            // En cas d'erreur réseau, on redirige quand même (les données locales ont été sauvegardées)
-            const destination = location.state?.from?.pathname || '/dashboard';
-            navigate(destination, { replace: true });
+            setError('Impossible de joindre le serveur. Veuillez réessayer.');
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleLogout = async () => {
+        await logoutUser();
+        navigate('/login', { replace: true });
     };
 
     const inputClass =
@@ -205,12 +246,26 @@ export default function OnboardingPage() {
                         </div>
                     </div>
 
-                    {isRedirectedFromAction && (
+                    {(isRedirectedFromAction || missingFields.length > 0) && (
                         <div className="mb-5 flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200 p-4 rounded-xl text-xs sm:text-sm">
                             <ShieldAlert className="w-5 h-5 text-[#1D63ED] shrink-0 mt-0.5" />
-                            <div>
-                                <span className="font-bold">Informations requises : </span>
-                                Pour sécuriser la communauté et accéder à votre espace, vous devez renseigner les informations obligatoires de votre compte.
+                            <div className="space-y-1.5">
+                                <div>
+                                    <span className="font-bold">Informations requises : </span>
+                                    Pour sécuriser la communauté et accéder à votre espace, veuillez renseigner tous vos champs obligatoires.
+                                </div>
+                                {missingFields.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                        {missingFields.map((field) => (
+                                            <span
+                                                key={field}
+                                                className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/60 border border-blue-200 dark:border-blue-800 text-[#1D63ED] dark:text-blue-300"
+                                            >
+                                                {PROFILE_FIELD_LABELS[field] || field}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -332,11 +387,12 @@ export default function OnboardingPage() {
                             {/* Adresse */}
                             <div>
                                 <Label htmlFor="address" className="text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider">
-                                    Adresse de résidence
+                                    Adresse de résidence <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
                                     id="address"
                                     type="text"
+                                    required
                                     placeholder="Ex: Cotonou, Littoral, Bénin"
                                     value={address}
                                     onChange={(e) => setAddress(e.target.value)}
@@ -347,12 +403,13 @@ export default function OnboardingPage() {
                             {/* Numéro de pièce d'identité */}
                             <div>
                                 <Label htmlFor="numpiece" className="text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider">
-                                    Numéro de pièce d'identité (CIP / CNI)
+                                    Numéro de pièce d'identité (CIP / CNI) <span className="text-red-500">*</span>
                                 </Label>
                                 <div className="relative mt-1">
                                     <Input
                                         id="numpiece"
                                         type="text"
+                                        required
                                         placeholder="Ex: CIP123456789"
                                         value={numpiece}
                                         onChange={(e) => setNumpiece(e.target.value)}
@@ -396,9 +453,19 @@ export default function OnboardingPage() {
                         </form>
                     )}
 
-                    <div className="text-center text-xs text-slate-400 mt-8 pt-4 border-t border-slate-200 dark:border-slate-800">
-                        En vous connectant vous acceptez nos{' '}
-                        <span className="underline cursor-pointer">conditions générales d'utilisation</span>
+                    <div className="text-center text-xs text-slate-400 mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                        <p>
+                            En vous connectant vous acceptez nos{' '}
+                            <span className="underline cursor-pointer">conditions générales d'utilisation</span>
+                        </p>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="inline-flex items-center gap-1.5 text-slate-500 hover:text-rose-600 font-semibold transition-colors cursor-pointer"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                            Se déconnecter / Changer de compte
+                        </button>
                     </div>
                 </div>
             </div>
