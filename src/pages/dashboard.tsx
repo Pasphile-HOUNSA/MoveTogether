@@ -31,6 +31,7 @@ import {
     type AuthUser,
 } from '@/lib/auth-service';
 import { getMyReservations, type ReservationItem } from '@/lib/reservation-service';
+import { getUnreadCounts, subscribeToCommunicationStream } from '@/lib/communication-service';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
@@ -199,6 +200,7 @@ export default function Dashboard() {
     const [rideFilter, setRideFilter] = useState<'tous' | 'conducteur' | 'passager'>('tous');
     const [rides] = useState<DashboardRide[]>(DEFAULT_RIDES);
     const [myBookings, setMyBookings] = useState<ReservationItem[]>([]);
+    const [unreadNotifications, setUnreadNotifications] = useState(0);
 
     useEffect(() => {
         const storedUser = getStoredUser();
@@ -220,6 +222,13 @@ export default function Dashboard() {
             });
             getMyReservations().then((res) => {
                 if (res.success) setMyBookings(res.reservations);
+            });
+            getUnreadCounts().then((res) => {
+                if (res.success) setUnreadNotifications(res.counts.unreadNotifications);
+            });
+
+            return subscribeToCommunicationStream({
+                onNotification: () => setUnreadNotifications((c) => c + 1),
             });
         }
     }, [navigate]);
@@ -319,14 +328,18 @@ export default function Dashboard() {
                             )}
 
                             <div className="relative">
-                                <button
-                                    type="button"
-                                    className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                    title="Notifications"
+                                <Link
+                                    href="/notifications"
+                                    className="relative inline-flex p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                    title="Centre de notifications"
                                 >
                                     <Bell className="w-5 h-5" />
-                                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-                                </button>
+                                    {unreadNotifications > 0 && (
+                                        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                                            {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                                        </span>
+                                    )}
+                                </Link>
                             </div>
 
                             {/* Avatar utilisateur dans le header — affiche la photo si dispo */}
@@ -567,19 +580,23 @@ export default function Dashboard() {
                                                     </div>
 
                                                     <div className="flex items-center gap-2">
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="h-8 px-3 text-xs font-semibold rounded-lg border-slate-300 dark:border-slate-700 hover:text-[#1D63ED]"
-                                                        >
-                                                            Gérer la course
-                                                        </Button>
-                                                        <Button
-                                                            size="sm"
-                                                            className="h-8 px-3 bg-[#1D63ED] hover:bg-[#1552C6] text-white text-xs font-semibold rounded-lg shadow-xs"
-                                                        >
-                                                            Contacter
-                                                        </Button>
+                                                        <Link href="/reservations">
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="h-8 px-3 text-xs font-semibold rounded-lg border-slate-300 dark:border-slate-700 hover:text-[#1D63ED]"
+                                                            >
+                                                                Gérer la course
+                                                            </Button>
+                                                        </Link>
+                                                        <Link href="/messages">
+                                                            <Button
+                                                                size="sm"
+                                                                className="h-8 px-3 bg-[#1D63ED] hover:bg-[#1552C6] text-white text-xs font-semibold rounded-lg shadow-xs"
+                                                            >
+                                                                Contacter
+                                                            </Button>
+                                                        </Link>
                                                     </div>
                                                 </div>
                                             </div>

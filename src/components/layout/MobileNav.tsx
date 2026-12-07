@@ -10,6 +10,7 @@ import {
   type AuthUser,
 } from '@/lib/auth-service';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
+import { getUnreadCounts, subscribeToCommunicationStream } from '@/lib/communication-service';
 
 export default function MobileNav() {
   const location = useLocation();
@@ -17,6 +18,7 @@ export default function MobileNav() {
 
   const [isAuth, setIsAuth] = useState<boolean>(() => isAuthenticated());
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+  const [unreadTotal, setUnreadTotal] = useState(0);
 
   useEffect(() => {
     // Vérification de l'état d'authentification
@@ -31,6 +33,15 @@ export default function MobileNav() {
         if (res.success && res.user) {
           setUser(res.user);
         }
+      });
+
+      getUnreadCounts().then((res) => {
+        if (res.success) setUnreadTotal(res.counts.totalUnread);
+      });
+
+      return subscribeToCommunicationStream({
+        onNotification: () => setUnreadTotal((c) => c + 1),
+        onNewMessage: () => setUnreadTotal((c) => c + 1),
       });
     }
   }, [currentPath]);
@@ -174,7 +185,11 @@ export default function MobileNav() {
                 isDashboard ? 'stroke-[2.5px]' : 'stroke-[1.8px]'
               }`}
             />
-            
+            {unreadTotal > 0 && (
+              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">
+                {unreadTotal > 9 ? '9+' : unreadTotal}
+              </span>
+            )}
           </div>
           <span
             className={`text-[10px] mt-1 tracking-tight ${

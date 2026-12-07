@@ -17,6 +17,8 @@ import UploadProfilePage from './pages/upload/uploadProfile';
 import DocumentCreatePage from './pages/documents/create';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import ReservationsPage from './pages/reservations';
+import NotificationsPage from './pages/notifications';
+import MessagesPage from './pages/messages';
 
 
 function App() {
@@ -47,6 +49,22 @@ function App() {
           element={
             <ProtectedRoute>
               <ReservationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/messages"
+          element={
+            <ProtectedRoute>
+              <MessagesPage />
             </ProtectedRoute>
           }
         />

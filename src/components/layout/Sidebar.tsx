@@ -13,6 +13,8 @@ import {
     History,
     ExternalLink,
     Ticket,
+    Bell,
+    MessageSquare,
     LogOut,
     X,
 } from 'lucide-react';
@@ -27,6 +29,11 @@ import {
     isAdmin,
     type AuthUser,
 } from '@/lib/auth-service';
+import {
+    getUnreadCounts,
+    subscribeToCommunicationStream,
+    type UnreadCounts,
+} from '@/lib/communication-service';
 import { resolveAuthenticatedFileUrl } from '@/lib/secure-file';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -75,7 +82,7 @@ export interface SidebarProps {
 
 // ─── Navigation par défaut ───────────────────────────────────────────────────
 
-function getRoleSections(driver: boolean, admin: boolean): NavSection[] {
+function getRoleSections(driver: boolean, admin: boolean, counts: UnreadCounts): NavSection[] {
     const canPublish = driver || admin;
 
     return [
@@ -85,6 +92,20 @@ function getRoleSections(driver: boolean, admin: boolean): NavSection[] {
                 { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
                 { label: 'Rechercher un trajet', href: '/rides/search', icon: Search },
                 { label: 'Mes réservations', href: '/reservations', icon: Ticket },
+                {
+                    label: 'Messagerie',
+                    href: '/messages',
+                    icon: MessageSquare,
+                    badge: counts.unreadMessages > 0 ? String(counts.unreadMessages) : undefined,
+                    badgeColor: 'bg-[#1D63ED] text-white',
+                },
+                {
+                    label: 'Notifications',
+                    href: '/notifications',
+                    icon: Bell,
+                    badge: counts.unreadNotifications > 0 ? String(counts.unreadNotifications) : undefined,
+                    badgeColor: 'bg-rose-600 text-white',
+                },
                 canPublish
                     ? {
                           label: 'Publier un trajet',
@@ -148,11 +169,16 @@ export default function Sidebar({
     const location = useLocation();
     const navigate = useNavigate();
     const [user, setUser] = useState<AuthUser | null>(() => customUser ?? getStoredUser());
+    const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({
+        unreadNotifications: 0,
+        unreadMessages: 0,
+        totalUnread: 0,
+    });
 
     const currentPath = activePath || location.pathname;
     const driver = isDriver(user);
     const admin = isAdmin(user);
-    const defaultSections = getRoleSections(driver, admin);
+    const defaultSections = getRoleSections(driver, admin, unreadCounts);
 
     // Sections fusionnées selon le rôle de l'utilisateur connecté
     const sections: NavSection[] = [
@@ -161,6 +187,29 @@ export default function Sidebar({
             : defaultSections),
         ...(extraSections ?? []),
     ];
+
+    useEffect(() => {
+        getUnreadCounts().then((res) => {
+            if (res.success) setUnreadCounts(res.counts);
+        });
+
+        return subscribeToCommunicationStream({
+            onNotification: () => {
+                setUnreadCounts((prev) => ({
+                    ...prev,
+                    unreadNotifications: prev.unreadNotifications + 1,
+                    totalUnread: prev.totalUnread + 1,
+                }));
+            },
+            onNewMessage: () => {
+                setUnreadCounts((prev) => ({
+                    ...prev,
+                    unreadMessages: prev.unreadMessages + 1,
+                    totalUnread: prev.totalUnread + 1,
+                }));
+            },
+        });
+    }, [currentPath]);
 
     // Charge le user depuis le cache local puis rafraîchit depuis le serveur
     useEffect(() => {

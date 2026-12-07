@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Head } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -20,6 +20,7 @@ import {
   Car,
   Phone,
   UserCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,7 @@ import {
   type ReservationItem,
   type ReservationStatus,
 } from '@/lib/reservation-service';
+import { openOrCreateConversation } from '@/lib/communication-service';
 
 type RoleTab = 'passenger' | 'driver';
 type FilterTab = 'upcoming' | 'completed' | 'cancelled';
@@ -85,6 +87,7 @@ function getStatusLabel(statut: ReservationStatus) {
 }
 
 export default function ReservationsPage() {
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
@@ -222,6 +225,17 @@ export default function ReservationsPage() {
       loadAll();
     } else {
       setFeedback({ type: 'error', text: res.error || 'Code invalide.' });
+    }
+  };
+
+  // 8.1 : Ouvrir une conversation avec le conducteur ou le passager
+  const handleContact = async (item: ReservationItem) => {
+    const passagerId = roleTab === 'driver' ? item.iduser : undefined;
+    const res = await openOrCreateConversation(item.idtrajet, passagerId);
+    if (res.success && res.conversation) {
+      navigate(`/messages?conversation=${res.conversation.idconversation}`);
+    } else {
+      setFeedback({ type: 'error', text: res.error || "Impossible d'ouvrir la messagerie." });
     }
   };
 
@@ -467,6 +481,17 @@ export default function ReservationsPage() {
                             type="button"
                             variant="outline"
                             size="sm"
+                            onClick={() => handleContact(item)}
+                            className="h-8 px-3 rounded-xl text-xs font-semibold gap-1"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 text-[#1D63ED]" />
+                            Contacter
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => {
                               setNewPlaces(item.placesres);
                               setEditModalItem(item);
@@ -493,28 +518,42 @@ export default function ReservationsPage() {
                         </div>
                       )}
 
-                      {/* Actions CONDUCTEUR (6.5 Validation manuelle) */}
-                      {roleTab === 'driver' && item.statut === 'en_attente' && (
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={reviewingId === item.idres}
-                            onClick={() => handleDriverReview(item.idres, 'accepter')}
-                            className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-                          >
-                            {reviewingId === item.idres ? '...' : 'Accepter'}
-                          </Button>
+                      {/* Actions CONDUCTEUR (6.5 Validation manuelle & 8.1 Contact) */}
+                      {roleTab === 'driver' && isUpcoming && (
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={reviewingId === item.idres}
-                            onClick={() => handleDriverReview(item.idres, 'refuser')}
-                            className="h-8 px-3 rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50"
+                            onClick={() => handleContact(item)}
+                            className="h-8 px-3 rounded-xl text-xs font-semibold gap-1"
                           >
-                            Refuser
+                            <MessageSquare className="w-3.5 h-3.5 text-[#1D63ED]" />
+                            Contacter
                           </Button>
+                          {item.statut === 'en_attente' && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={reviewingId === item.idres}
+                                onClick={() => handleDriverReview(item.idres, 'accepter')}
+                                className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                              >
+                                {reviewingId === item.idres ? '...' : 'Accepter'}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={reviewingId === item.idres}
+                                onClick={() => handleDriverReview(item.idres, 'refuser')}
+                                className="h-8 px-3 rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50"
+                              >
+                                Refuser
+                              </Button>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
