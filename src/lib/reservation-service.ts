@@ -45,6 +45,7 @@ export interface ReservationItem {
   car_model?: string;
   car_color?: string;
   registrationnumber?: string;
+  driver_id?: number;
   driver_firstname?: string;
   driver_lastname?: string;
   driver_photo?: string | null;
@@ -102,12 +103,18 @@ export async function searchAvailableRides(filters?: {
 /**
  * 6.1 & 6.2 : Créer une réservation
  */
+
 export async function createReservation(
   idtrajet: number,
-  placesres: number
+  placesres: number,
+  promoCode?: string
 ): Promise<ReservationResponse> {
   try {
-    const res = await apiClient.post<ReservationResponse>('/reservations', { idtrajet, placesres });
+    const res = await apiClient.post<ReservationResponse>('/reservations', {
+      idtrajet,
+      placesres,
+      ...(promoCode ? { promoCode } : {}),
+    });
     return { success: true, message: res.message, reservation: res.reservation };
   } catch (err: any) {
     return {
@@ -223,3 +230,4 @@ export async function verifyBoardingCode(
     return { success: false, error: extractError(err, 'Code invalide.') };
   }
 }
+

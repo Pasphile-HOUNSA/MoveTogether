@@ -15,6 +15,7 @@ import {
     Ticket,
     Bell,
     MessageSquare,
+    Award,
     LogOut,
     X,
 } from 'lucide-react';
@@ -142,6 +143,7 @@ function getRoleSections(driver: boolean, admin: boolean, counts: UnreadCounts):
                       ]
                     : []),
                 { label: 'Historique des courses', href: '/reservations', icon: History },
+                { label: 'Fidélité & Favoris', href: '/fidelite', icon: Award },
             ],
         },
         {

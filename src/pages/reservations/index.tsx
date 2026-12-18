@@ -21,6 +21,7 @@ import {
   Phone,
   UserCheck,
   MessageSquare,
+  Heart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ import {
   type ReservationStatus,
 } from '@/lib/reservation-service';
 import { openOrCreateConversation } from '@/lib/communication-service';
+import { getFavorites, toggleFavorite } from '@/lib/loyalty-service';
 
 type RoleTab = 'passenger' | 'driver';
 type FilterTab = 'upcoming' | 'completed' | 'cancelled';
@@ -118,13 +120,18 @@ export default function ReservationsPage() {
   const [boardingInputs, setBoardingInputs] = useState<Record<number, string>>({});
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [favoriteDriverIds, setFavoriteDriverIds] = useState<Set<number>>(new Set());
+  const [togglingDriverId, setTogglingDriverId] = useState<number | null>(null);
 
   const loadAll = useCallback(async (driverAccess?: boolean) => {
     const canSeeDriver =
       driverAccess ?? (isDriver(getStoredUser()) || isAdmin(getStoredUser()));
     setLoading(true);
-    const pRes = await getMyReservations();
+    const [pRes, favRes] = await Promise.all([getMyReservations(), getFavorites()]);
     if (pRes.success) setMyBookings(pRes.reservations);
+    if (favRes.success) {
+      setFavoriteDriverIds(new Set(favRes.drivers.map((d) => d.iduser)));
+    }
 
     if (canSeeDriver) {
       const dRes = await getDriverReservations();
@@ -161,6 +168,29 @@ export default function ReservationsPage() {
   };
 
   const activeList = filterList(roleTab === 'passenger' ? myBookings : driverBookings);
+
+  // 14.1 : Ajouter / retirer un conducteur favori
+  const handleToggleFavoriteDriver = async (driverId: number) => {
+    setTogglingDriverId(driverId);
+    const res = await toggleFavorite('driver', driverId);
+    setTogglingDriverId(null);
+    if (res.success) {
+      setFavoriteDriverIds((prev) => {
+        const next = new Set(prev);
+        if (res.favorited) next.add(driverId);
+        else next.delete(driverId);
+        return next;
+      });
+      setFeedback({
+        type: 'success',
+        text: res.favorited
+          ? 'Conducteur ajouté à vos favoris.'
+          : 'Conducteur retiré de vos favoris.',
+      });
+    } else {
+      setFeedback({ type: 'error', text: res.error || 'Impossible de mettre à jour le favori.' });
+    }
+  };
 
   // 6.3 : Sauvegarder modification places
   const handleSavePlaces = async () => {
@@ -441,6 +471,30 @@ export default function ReservationsPage() {
                             Conducteur : {item.driver_firstname} {item.driver_lastname} (
                             {item.car_mark} {item.car_model} • {item.registrationnumber})
                           </span>
+                          {item.driver_id && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFavoriteDriver(item.driver_id!)}
+                              disabled={togglingDriverId === item.driver_id}
+                              title={
+                                favoriteDriverIds.has(item.driver_id)
+                                  ? 'Retirer des conducteurs favoris'
+                                  : 'Ajouter aux conducteurs favoris'
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold transition-colors ${
+                                favoriteDriverIds.has(item.driver_id)
+                                  ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600'
+                                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600'
+                              }`}
+                            >
+                              <Heart
+                                className={`w-3 h-3 ${
+                                  favoriteDriverIds.has(item.driver_id) ? 'fill-rose-500 text-rose-500' : ''
+                                }`}
+                              />
+                              {favoriteDriverIds.has(item.driver_id) ? 'Favori' : 'Favori ?'}
+                            </button>
+                          )}
                           {item.driver_phone && (
                             <span className="flex items-center gap-1 text-emerald-600 font-bold">
                               <Phone className="w-3.5 h-3.5" />

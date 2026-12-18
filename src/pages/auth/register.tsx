@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertCircle, Car, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,11 +11,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { sendMagicLink } from '@/lib/auth-service';
 
 export default function Register() {
+    const [searchParams] = useSearchParams();
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [sex, setSex] = useState<'Homme' | 'Femme'>('Homme');
     const [email, setEmail] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
+    const [referralCode, setReferralCode] = useState(() => (searchParams.get('ref') || '').toUpperCase());
     const [notifications, setNotifications] = useState(true);
 
     const [loading, setLoading] = useState(false);
@@ -54,6 +57,7 @@ export default function Register() {
                 lastname: lastName.trim(),
                 sex,
                 phonenumber: phoneNumber.trim(),
+                ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
             });
 
             if (result.success) {
@@ -209,6 +213,21 @@ export default function Register() {
                                     value={phoneNumber}
                                     onChange={(e) => setPhoneNumber(e.target.value)}
                                     className="mt-1 h-11 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 dark:text-slate-100 focus:border-[#1D63ED] focus:bg-white dark:focus:bg-slate-800"
+                                />
+                            </div>
+
+                            {/* CODE DE PARRAINAGE (OPTIONNEL - 14.2) */}
+                            <div>
+                                <Label htmlFor="referralCode" className="text-slate-700 dark:text-slate-200 text-xs font-semibold uppercase tracking-wider">
+                                    Code de parrainage <span className="text-slate-400 font-normal lowercase">(optionnel)</span>
+                                </Label>
+                                <Input
+                                    id="referralCode"
+                                    type="text"
+                                    placeholder="Ex: MT-8F3K2A"
+                                    value={referralCode}
+                                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                                    className="mt-1 h-11 font-mono uppercase bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 dark:text-slate-100 focus:border-[#1D63ED] focus:bg-white dark:focus:bg-slate-800"
                                 />
                             </div>
 

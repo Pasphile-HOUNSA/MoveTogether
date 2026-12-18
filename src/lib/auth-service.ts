@@ -226,7 +226,7 @@ export async function becomeDriver(): Promise<ApiResponse<AuthUser>> {
  */
 export async function sendMagicLink(
     email: string,
-    profileData?: Partial<AuthUser>
+    profileData?: Partial<AuthUser> & { referralCode?: string }
 ): Promise<ApiResponse> {
     const cleanEmail = email.trim().toLowerCase();
 

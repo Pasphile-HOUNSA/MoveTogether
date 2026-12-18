@@ -10,6 +10,7 @@ import {
   Loader2,
   ShieldCheck,
   Ticket,
+  Tag,
 } from 'lucide-react';
 import {
   Dialog,
@@ -20,12 +21,14 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   createReservation,
   type TrajetPublic,
   type ReservationItem,
 } from '@/lib/reservation-service';
 import { getStoredUser, isAuthenticated, isProfileComplete } from '@/lib/auth-service';
+import { validatePromoCode } from '@/lib/loyalty-service';
 
 interface BookRideModalProps {
   trajet: TrajetPublic | null;
@@ -49,6 +52,12 @@ export default function BookRideModal({
   const [confirmedReservation, setConfirmedReservation] = useState<ReservationItem | null>(null);
   const [successMessage, setSuccessMessage] = useState('');
 
+  // 14.3 Code promo
+  const [promoInput, setPromoInput] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoMsg, setPromoMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
   useEffect(() => {
     if (open) {
       setPlaces(1);
@@ -56,6 +65,9 @@ export default function BookRideModal({
       setNeedsOnboarding(isAuthenticated() && !isProfileComplete(getStoredUser()));
       setConfirmedReservation(null);
       setSuccessMessage('');
+      setPromoInput('');
+      setAppliedPromo(null);
+      setPromoMsg(null);
     }
   }, [open, trajet?.idtrajet]);
 
@@ -64,7 +76,32 @@ export default function BookRideModal({
   const maxPlaces = Math.max(1, trajet.placesdispo);
   const unitPrice = Number(trajet.price) || 0;
   const totalAmount = unitPrice * places;
+  const finalTotal = appliedPromo ? Math.max(0, totalAmount - appliedPromo.discount) : totalAmount;
   const isManual = trajet.mode_validation === 'manuel';
+
+  const handleApplyPromo = async () => {
+    if (!promoInput.trim()) return;
+    if (!isAuthenticated()) {
+      setPromoMsg({ ok: false, text: 'Connectez-vous pour appliquer un code promo.' });
+      return;
+    }
+    setApplyingPromo(true);
+    setPromoMsg(null);
+    const res = await validatePromoCode(promoInput.trim(), totalAmount);
+    setApplyingPromo(false);
+
+    if (res.success && res.code) {
+      const discount = res.discountAmount || 0;
+      setAppliedPromo({ code: res.code, discount });
+      setPromoMsg({
+        ok: true,
+        text: `Code ${res.code} appliqué (-${discount.toLocaleString('fr-FR')} FCFA)`,
+      });
+    } else {
+      setAppliedPromo(null);
+      setPromoMsg({ ok: false, text: res.error || 'Code promo invalide.' });
+    }
+  };
 
   const handleConfirm = async () => {
     if (!isAuthenticated()) {
@@ -82,7 +119,7 @@ export default function BookRideModal({
     setLoading(true);
     setError('');
 
-    const res = await createReservation(trajet.idtrajet, places);
+    const res = await createReservation(trajet.idtrajet, places, appliedPromo?.code);
     setLoading(false);
 
     if (res.success && res.reservation) {
@@ -168,7 +205,11 @@ export default function BookRideModal({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setPlaces((p) => Math.max(1, p - 1))}
+                    onClick={() => {
+                      setPlaces((p) => Math.max(1, p - 1));
+                      setAppliedPromo(null);
+                      setPromoMsg(null);
+                    }}
                     disabled={places <= 1 || loading}
                     className="h-9 w-9 p-0 rounded-xl font-bold"
                   >
@@ -181,7 +222,11 @@ export default function BookRideModal({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setPlaces((p) => Math.min(maxPlaces, p + 1))}
+                    onClick={() => {
+                      setPlaces((p) => Math.min(maxPlaces, p + 1));
+                      setAppliedPromo(null);
+                      setPromoMsg(null);
+                    }}
                     disabled={places >= maxPlaces || loading}
                     className="h-9 w-9 p-0 rounded-xl font-bold"
                   >
@@ -190,14 +235,54 @@ export default function BookRideModal({
                 </div>
               </div>
 
+              {/* 14.3 Code promo */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      placeholder="Code promo (optionnel)"
+                      value={promoInput}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value.toUpperCase());
+                        if (appliedPromo) setAppliedPromo(null);
+                      }}
+                      className="h-10 pl-8 rounded-xl font-mono text-xs uppercase"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={applyingPromo || !promoInput.trim() || loading}
+                    onClick={handleApplyPromo}
+                    className="h-10 px-4 rounded-xl text-xs font-bold shrink-0"
+                  >
+                    {applyingPromo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Appliquer'}
+                  </Button>
+                </div>
+                {promoMsg && (
+                  <p className={`text-[11px] font-semibold ${promoMsg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    {promoMsg.text}
+                  </p>
+                )}
+              </div>
+
               {/* Total */}
               <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900">
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   Total à prévoir
                 </span>
-                <span className="text-xl font-black text-[#1D63ED]">
-                  {totalAmount.toLocaleString('fr-FR')} FCFA
-                </span>
+                <div className="text-right">
+                  {appliedPromo && (
+                    <span className="block text-xs line-through text-slate-400">
+                      {totalAmount.toLocaleString('fr-FR')} FCFA
+                    </span>
+                  )}
+                  <span className="text-xl font-black text-[#1D63ED]">
+                    {finalTotal.toLocaleString('fr-FR')} FCFA
+                  </span>
+                </div>
               </div>
 
               {/* Politique d'annulation (Sous-module 6.7) */}
@@ -264,7 +349,7 @@ export default function BookRideModal({
                     Confirmation...
                   </>
                 ) : (
-                  `Confirmer (${totalAmount.toLocaleString('fr-FR')} FCFA)`
+                  `Confirmer (${finalTotal.toLocaleString('fr-FR')} FCFA)`
                 )}
               </Button>
             </DialogFooter>

@@ -11,6 +11,7 @@ import {
   Loader2,
   Ticket,
   Car,
+  Heart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,7 @@ import {
   searchAvailableRides,
   type TrajetPublic,
 } from '@/lib/reservation-service';
+import { getFavorites, toggleFavorite } from '@/lib/loyalty-service';
 
 export default function RideSearchPage() {
   const [searchParams] = useSearchParams();
@@ -36,6 +38,7 @@ export default function RideSearchPage() {
 
   const [selectedTrajet, setSelectedTrajet] = useState<TrajetPublic | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<Set<number>>(new Set());
 
   const loadRides = useCallback(async () => {
     setLoading(true);
@@ -57,6 +60,27 @@ export default function RideSearchPage() {
   useEffect(() => {
     loadRides();
   }, [loadRides]);
+
+  useEffect(() => {
+    if (!isAuthenticated()) return;
+    getFavorites().then((res) => {
+      if (res.success) {
+        setFavoriteIds(new Set(res.trajets.map((t) => t.idtrajet)));
+      }
+    });
+  }, []);
+
+  const handleToggleFavorite = async (idtrajet: number) => {
+    const res = await toggleFavorite('trajet', idtrajet);
+    if (res.success) {
+      setFavoriteIds((prev) => {
+        const next = new Set(prev);
+        if (res.favorited) next.add(idtrajet);
+        else next.delete(idtrajet);
+        return next;
+      });
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,6 +243,25 @@ export default function RideSearchPage() {
                     </p>
                     <p className="text-[11px] text-slate-400">par place</p>
                   </div>
+
+                  {isAuthenticated() && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleToggleFavorite(trajet.idtrajet)}
+                      title={favoriteIds.has(trajet.idtrajet) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                      className="h-10 w-10 p-0 rounded-xl shrink-0"
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          favoriteIds.has(trajet.idtrajet)
+                            ? 'fill-rose-500 text-rose-500'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                    </Button>
+                  )}
 
                   <Button
                     type="button"

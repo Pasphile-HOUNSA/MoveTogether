@@ -19,6 +19,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import ReservationsPage from './pages/reservations';
 import NotificationsPage from './pages/notifications';
 import MessagesPage from './pages/messages';
+import LoyaltyPage from './pages/loyalty';
 
 
 function App() {
@@ -65,6 +66,14 @@ function App() {
           element={
             <ProtectedRoute>
               <MessagesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/fidelite"
+          element={
+            <ProtectedRoute>
+              <LoyaltyPage />
             </ProtectedRoute>
           }
         />
